@@ -3,3 +3,9 @@
 !testdata/*.geojson
 *.pmtiles
 .env
+
+# gemini-cli settings
+.gemini/
+
+# GitHub App credentials
+gha-creds-*.json
