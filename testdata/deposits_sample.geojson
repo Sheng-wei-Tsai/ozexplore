@@ -1,0 +1,17 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {"type": "Feature", "id": "f1", "geometry": {"type": "Point", "coordinates": [121.47, -30.75]},
+     "properties": {"uid": "1001", "label": "Sample Gold Field", "commods": "Au, Ag", "jurisdiction": "Western Australia", "stage": "Operating mine"}},
+    {"type": "Feature", "id": "f2", "geometry": {"type": "Point", "coordinates": [139.49, -20.73]},
+     "properties": {"uid": 1002, "label": "Sample Copper Deposit", "commods": ["cu", "Pb;Zn", "CU"], "jurisdiction": "QLD", "stage": ""}},
+    {"type": "Feature", "id": "f3", "geometry": {"type": "Point", "coordinates": [-0.12, 51.5]},
+     "properties": {"uid": "1003", "label": "Wrong CRS or not in Australia", "commods": "Au", "jurisdiction": "WA"}},
+    {"type": "Feature", "id": "f4", "geometry": {"type": "Polygon", "coordinates": []},
+     "properties": {"uid": "1004", "label": "Polygon", "commods": "Au", "jurisdiction": "WA"}},
+    {"type": "Feature", "id": "f5", "geometry": {"type": "Point", "coordinates": [141.47, -31.95]},
+     "properties": {"uid": "1005", "label": "Unknown State", "commods": "Pb", "jurisdiction": "Atlantis"}},
+    {"type": "Feature", "id": "f6", "geometry": {"type": "Point", "coordinates": [147.3, -42.9]},
+     "properties": {"uid": "1006", "label": "", "commods": "Sn", "jurisdiction": "TAS"}}
+  ]
+}

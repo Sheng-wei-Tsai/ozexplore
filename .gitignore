@@ -1,0 +1,5 @@
+/data/
+*.geojson
+!testdata/*.geojson
+*.pmtiles
+.env
