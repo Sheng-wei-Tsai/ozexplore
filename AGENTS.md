@@ -34,3 +34,24 @@ Follows the workspace standard: spec → tickets → Gate 1 (Henry labels `ready
 - Execution trial: `pstack` is enabled in this repo only (see `.claude/settings.json`). For bugs: reproduce, fix, then show the failing and passing evidence. For unattended runs, keep a decision trail (`show-me-your-work`).
 - Every PR that changes what a user sees fills in the acceptance packet in `.github/pull_request_template.md`.
 - Unattended runs never merge, push to `main`, deploy, create accounts or spend money.
+
+## Multi-agent routing
+
+Several AI agents work in this repo. GitHub issues and PRs are the only channel between them. This file is the shared rulebook: Codex and Jules read `AGENTS.md`, Claude reads it through `CLAUDE.md`, and Gemini Code Assist reads `.gemini/styleguide.md`.
+
+| Role | Agent | How it starts | Best for |
+|---|---|---|---|
+| Plan, integrate, accept | Claude | `agent:claude` + `ready-for-agent`, picked up by night runs | specs, tickets, cross-cutting work, acceptance packets |
+| Build | OpenAI Codex | `agent:codex` label, then Henry comments `@codex implement this issue` | well-scoped Go features and tests |
+| Build | Google Jules | `jules` label (added by Henry) | chores: CI, dependencies, docs, small fixes |
+| Review | Grok | Henry pastes the PR into Grok with `docs/agents/grok-review-prompt.md`, then posts the answer on the PR | independent review from a different model family |
+| Review | Gemini Code Assist | automatic on every PR | second review, style |
+| Gates | Henry | Gate 1: the routing label. Gate 2: the acceptance packet | what to build; whether it ships |
+
+Rules:
+- **One ticket, one owner, one branch, one PR.** Never pick up an issue that has another agent's label. Never edit files outside the ticket's stated scope.
+- **The author never reviews its own PR.** Reviews come from a different model family.
+- **Review comments are claims, not orders.** Verify each one against the code and tests, then fix it or reply with the reason it doesn't apply.
+- **At most 3 agent PRs open at once.** Henry's acceptance time is the bottleneck.
+- Every PR states the ticket (`Closes #n`), the commands run and their real output, and what was not verified.
+- Codex and Jules environments have no PostGIS: run `gofmt -l .`, `go vet ./...` and `go test -race ./...` (integration tests skip without `TEST_DATABASE_URL`). CI runs the full suite against PostGIS.
