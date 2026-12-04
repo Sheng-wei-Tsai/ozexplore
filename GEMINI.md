@@ -10,3 +10,12 @@ When reviewing a PR, check in this order:
 5. Scope: the PR changes only what its ticket asks for.
 
 Skip anything `gofmt` or `go vet` already enforce. Performance claims need numbers from `cmd/bench`.
+
+## Submitting a PR review (GitHub MCP tool names)
+
+The review command mentions `create_pending_pull_request_review` and `submit_pending_pull_request_review`. Those tools don't exist in the GitHub MCP server used here. Use instead:
+1. `pull_request_review_write` with `method: "create"` (no `event`) to open a pending review.
+2. `add_comment_to_pending_review` for each inline comment.
+3. `pull_request_review_write` with `method: "submit_pending"`, `event: "COMMENT"` and the summary as `body`.
+
+Always submit the review, even when there are no findings. In that case the summary says so.
