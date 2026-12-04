@@ -120,3 +120,11 @@ jobs:
               "https://github.com/gemini-cli-extensions/code-review"
             ]
           prompt: '/pr-code-review'
+
+      - name: 'Log Gemini response'
+        if: '${{ always() }}'
+        env:
+          GEMINI_SUMMARY: '${{ steps.gemini_pr_review.outputs.summary }}'
+          GEMINI_ERROR: '${{ steps.gemini_pr_review.outputs.error }}'
+        run: |-
+          printf '%s\n' '--- Gemini response ---' "${GEMINI_SUMMARY}" '--- Gemini errors ---' "${GEMINI_ERROR}"
