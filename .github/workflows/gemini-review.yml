@@ -119,7 +119,7 @@ jobs:
             [
               "https://github.com/gemini-cli-extensions/code-review"
             ]
-          prompt: '/pr-code-review Repository: ${{ github.repository }}. Pull request number: ${{ github.event.pull_request.number || github.event.issue.number }}.'
+          prompt: '/pr-code-review Repository: ${{ github.repository }}. Pull request number: ${{ github.event.pull_request.number || github.event.issue.number }}. Use the exact GitHub tool names listed in GEMINI.md (mcp_github_pull_request_read, mcp_github_pull_request_review_write, mcp_github_add_comment_to_pending_review).'
 
       - name: 'Log Gemini response'
         if: '${{ always() }}'

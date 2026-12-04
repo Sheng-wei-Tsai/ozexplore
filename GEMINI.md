@@ -11,11 +11,11 @@ When reviewing a PR, check in this order:
 
 Skip anything `gofmt` or `go vet` already enforce. Performance claims need numbers from `cmd/bench`.
 
-## Submitting a PR review (GitHub MCP tool names)
+## GitHub tools in the review workflow (exact names)
 
-The review command mentions `create_pending_pull_request_review` and `submit_pending_pull_request_review`. Those tools don't exist in the GitHub MCP server used here. Use instead:
-1. `pull_request_review_write` with `method: "create"` (no `event`) to open a pending review.
-2. `add_comment_to_pending_review` for each inline comment.
-3. `pull_request_review_write` with `method: "submit_pending"`, `event: "COMMENT"` and the summary as `body`.
+The review command names tools such as `pull_request_read.get` and `create_pending_pull_request_review`. Tools with those names don't exist here. The GitHub MCP tools are named:
+- `mcp_github_pull_request_read`: set `method: "get"` for title and body, `method: "get_diff"` for the diff. Pass `owner`, `repo` and `pullNumber`.
+- `mcp_github_pull_request_review_write`: `method: "create"` (no `event`) opens a pending review. `method: "submit_pending"`, `event: "COMMENT"` and `body` submits it.
+- `mcp_github_add_comment_to_pending_review`: one call per inline comment.
 
-Always submit the review, even when there are no findings. In that case the summary says so.
+Get the diff from these tools, not from `.git` (it's outside the workspace). Always submit the review, even when there are no findings. In that case the summary says so.
