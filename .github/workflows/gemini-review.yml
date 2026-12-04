@@ -112,14 +112,14 @@ jobs:
                 }
               },
               "tools": {
-                "core": []
+                "core": ["activate_skill", "read_file", "read_many_files", "list_directory", "glob", "grep_search"]
               }
             }
           extensions: |
             [
               "https://github.com/gemini-cli-extensions/code-review"
             ]
-          prompt: '/pr-code-review'
+          prompt: '/pr-code-review Repository: ${{ github.repository }}. Pull request number: ${{ github.event.pull_request.number || github.event.issue.number }}.'
 
       - name: 'Log Gemini response'
         if: '${{ always() }}'
