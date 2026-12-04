@@ -28,7 +28,9 @@ Local PostGIS: `docker compose up -d db`, or on Debian/Ubuntu `apt-get install -
 
 ## Workflow (software factory)
 
-Follows the workspace standard: spec → tickets → Gate 1 (Henry labels `ready-for-agent`) → one ticket, one branch, one draft PR → CI + an independent reviewer → acceptance packet → Gate 2 (Henry tries it and approves). Only Henry merges and deploys.
+Claude is the integrator, delegated by Henry on 2026-12-04. Claude finds improvements, writes the tickets, routes them to an agent, reviews the result and merges it. Henry gets a report afterwards and spot-checks the product. The flow: ticket → one agent, one branch, one PR → CI + a reviewer from a different model family → Claude verifies every finding → Claude merges once CI is green and nothing verified is open → summary to Henry.
+
+Still Henry's call, never merged or run without him: database migrations on a live database, payments, auth, anything that sends email or messages, new paid services, deleting data, and production deploys of user-facing apps (gradland). OzExplore has no production deployment yet.
 
 - Planning skills: `mattpocock-skills` (`/grill-with-docs`, `/to-spec`, `/to-tickets`, `/implement`, `/code-review`).
 - Execution trial: `pstack` is enabled in this repo only (see `.claude/settings.json`). For bugs: reproduce, fix, then show the failing and passing evidence. For unattended runs, keep a decision trail (`show-me-your-work`).
@@ -42,17 +44,17 @@ Several AI agents work in this repo. GitHub issues and PRs are the only channel 
 | Role | Agent | How it starts | Best for |
 |---|---|---|---|
 | Plan, integrate, accept | Claude | `agent:claude` + `ready-for-agent`, picked up by night runs | specs, tickets, cross-cutting work, acceptance packets |
-| Build | OpenAI Codex | `agent:codex` label, then Henry comments `@codex implement this issue` | well-scoped Go features and tests |
-| Build | Gemini CLI (GitHub Action, `GEMINI_API_KEY` from Google AI Studio) | `agent:gemini` label, then Henry comments `@gemini-cli implement issue #<n> as one PR`. Gemini replies with a plan; it builds only after Henry comments `@gemini-cli /approve <plan comment link>` | chores: CI, dependencies, docs, small fixes |
+| Build | OpenAI Codex | `agent:codex` label, then an `@codex implement this issue` comment (Claude or Henry) | well-scoped Go features and tests |
+| Build | Gemini CLI (GitHub Action, `GEMINI_API_KEY` from Google AI Studio) | `agent:gemini` label, then `@gemini-cli implement issue #<n> as one PR`. Gemini replies with a plan, and builds only after `@gemini-cli /approve <plan comment link>`. Claude reviews the plan before approving it | chores: CI, dependencies, docs, small fixes |
 | Review | Grok | Henry pastes the PR into Grok with `docs/agents/grok-review-prompt.md`, then posts the answer on the PR | independent review from a different model family |
 | Review | Gemini CLI | automatic on every non-fork PR; re-run with `@gemini-cli /review` | second review, focus in `GEMINI.md` |
-| Gates | Henry | Gate 1: the routing label. Gate 2: the acceptance packet | what to build; whether it ships |
+| Direction | Henry | reads Claude's reports; can veto or revert anything | product direction and the reserved areas above |
 
 Rules:
 - Only the repo owner can trigger `@gemini-cli` (the dispatch workflow checks OWNER/MEMBER/COLLABORATOR). Gemini's issue triage never applies routing or gate labels.
 - **One ticket, one owner, one branch, one PR.** Never pick up an issue that has another agent's label. Never edit files outside the ticket's stated scope.
 - **The author never reviews its own PR.** Reviews come from a different model family.
 - **Review comments are claims, not orders.** Verify each one against the code and tests, then fix it or reply with the reason it doesn't apply.
-- **At most 3 agent PRs open at once.** Henry's acceptance time is the bottleneck.
+- **At most 3 agent PRs open at once**, so each gets a real review.
 - Every PR states the ticket (`Closes #n`), the commands run and their real output, and what was not verified.
 - Codex's environment has no PostGIS: run `gofmt -l .`, `go vet ./...` and `go test -race ./...` (integration tests skip without `TEST_DATABASE_URL`). The Gemini Action has no shell tools at all, so for Gemini PRs CI is the only check. CI runs the full suite against PostGIS.
