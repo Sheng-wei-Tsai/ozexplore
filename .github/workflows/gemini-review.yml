@@ -19,7 +19,7 @@ defaults:
 jobs:
   review:
     runs-on: 'ubuntu-latest'
-    timeout-minutes: 7
+    timeout-minutes: 15
     permissions:
       contents: 'read'
       id-token: 'write'
@@ -58,7 +58,7 @@ jobs:
           ADDITIONAL_CONTEXT: '${{ inputs.additional_context }}'
 
       - name: 'Run Gemini pull request review'
-        uses: 'google-github-actions/run-gemini-cli@v0' # ratchet:exclude
+        uses: 'google-github-actions/run-gemini-cli@07d4f8d2ee4a891b5e2541e0ea2c78536ed7147d' # main 2026-11-29; matches the copied example workflows (v0 = v0.1.22 bundles older commands)
         id: 'gemini_pr_review'
         env:
           GEMINI_CLI_TRUST_WORKSPACE: 'true'
@@ -72,7 +72,7 @@ jobs:
           gemini_api_key: '${{ secrets.GEMINI_API_KEY }}'
           gemini_cli_version: '${{ vars.GEMINI_CLI_VERSION }}'
           gemini_debug: '${{ fromJSON(vars.GEMINI_DEBUG || vars.ACTIONS_STEP_DEBUG || false) }}'
-          gemini_model: '${{ vars.GEMINI_MODEL }}'
+          gemini_model: '${{ vars.GEMINI_MODEL || ''gemini-3.5-flash-lite'' }}'
           google_api_key: '${{ secrets.GOOGLE_API_KEY }}'
           use_gemini_code_assist: '${{ vars.GOOGLE_GENAI_USE_GCA }}'
           use_vertex_ai: '${{ vars.GOOGLE_GENAI_USE_VERTEXAI }}'
@@ -112,11 +112,19 @@ jobs:
                 }
               },
               "tools": {
-                "core": []
+                "core": ["activate_skill", "read_file", "read_many_files", "list_directory", "glob", "grep_search", "mcp_github_pull_request_read", "mcp_github_pull_request_review_write", "mcp_github_add_comment_to_pending_review"]
               }
             }
           extensions: |
             [
               "https://github.com/gemini-cli-extensions/code-review"
             ]
-          prompt: '/pr-code-review'
+          prompt: '/pr-code-review Repository: ${{ github.repository }}. Pull request number: ${{ github.event.pull_request.number || github.event.issue.number }}. Use the exact GitHub tool names listed in GEMINI.md (mcp_github_pull_request_read, mcp_github_pull_request_review_write, mcp_github_add_comment_to_pending_review).'
+
+      - name: 'Log Gemini response'
+        if: '${{ always() }}'
+        env:
+          GEMINI_SUMMARY: '${{ steps.gemini_pr_review.outputs.summary }}'
+          GEMINI_ERROR: '${{ steps.gemini_pr_review.outputs.error }}'
+        run: |-
+          printf '%s\n' '--- Gemini response ---' "${GEMINI_SUMMARY}" '--- Gemini errors ---' "${GEMINI_ERROR}"
