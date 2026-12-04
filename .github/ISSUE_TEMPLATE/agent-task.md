@@ -19,4 +19,4 @@ labels: []
 - 
 
 ## Routing
-<!-- Henry picks one owner: `agent:claude` + `ready-for-agent`, `agent:codex` + an "@codex implement this issue" comment, or the `jules` label. -->
+<!-- Henry picks one owner: `agent:claude` + `ready-for-agent`, `agent:codex` + an "@codex implement this issue" comment, or `agent:gemini` + an "@gemini-cli implement issue #<n> as one PR" comment (then approve its plan with `@gemini-cli /approve <plan comment link>`). -->

@@ -43,7 +43,7 @@ Several AI agents work in this repo. GitHub issues and PRs are the only channel 
 |---|---|---|---|
 | Plan, integrate, accept | Claude | `agent:claude` + `ready-for-agent`, picked up by night runs | specs, tickets, cross-cutting work, acceptance packets |
 | Build | OpenAI Codex | `agent:codex` label, then Henry comments `@codex implement this issue` | well-scoped Go features and tests |
-| Build | Gemini CLI (GitHub Action, `GEMINI_API_KEY` from Google AI Studio) | `agent:gemini` label, then Henry comments `@gemini-cli` with the task (e.g. `@gemini-cli implement issue #3 as one PR`) | chores: CI, dependencies, docs, small fixes |
+| Build | Gemini CLI (GitHub Action, `GEMINI_API_KEY` from Google AI Studio) | `agent:gemini` label, then Henry comments `@gemini-cli implement issue #<n> as one PR`. Gemini replies with a plan; it builds only after Henry comments `@gemini-cli /approve <plan comment link>` | chores: CI, dependencies, docs, small fixes |
 | Review | Grok | Henry pastes the PR into Grok with `docs/agents/grok-review-prompt.md`, then posts the answer on the PR | independent review from a different model family |
 | Review | Gemini CLI | automatic on every non-fork PR; re-run with `@gemini-cli /review` | second review, focus in `GEMINI.md` |
 | Gates | Henry | Gate 1: the routing label. Gate 2: the acceptance packet | what to build; whether it ships |
@@ -55,4 +55,4 @@ Rules:
 - **Review comments are claims, not orders.** Verify each one against the code and tests, then fix it or reply with the reason it doesn't apply.
 - **At most 3 agent PRs open at once.** Henry's acceptance time is the bottleneck.
 - Every PR states the ticket (`Closes #n`), the commands run and their real output, and what was not verified.
-- Codex and Gemini environments have no PostGIS: run `gofmt -l .`, `go vet ./...` and `go test -race ./...` (integration tests skip without `TEST_DATABASE_URL`). CI runs the full suite against PostGIS.
+- Codex's environment has no PostGIS: run `gofmt -l .`, `go vet ./...` and `go test -race ./...` (integration tests skip without `TEST_DATABASE_URL`). The Gemini Action has no shell tools at all, so for Gemini PRs CI is the only check. CI runs the full suite against PostGIS.
