@@ -51,9 +51,10 @@ jobs:
             }
 
             // Routing and gate labels are Henry's decisions (AGENTS.md); triage must never apply them.
+            // GitHub label names are case-insensitive, so compare in lower case.
             const gateLabels = ['ready-for-agent', 'needs-acceptance', 'grok-reviewed', 'jules'];
             const labelNames = labels.map(label => label.name)
-              .filter(name => !gateLabels.includes(name) && !name.startsWith('agent:'))
+              .filter(name => !gateLabels.includes(name.toLowerCase()) && !name.toLowerCase().startsWith('agent:'))
               .sort();
             core.setOutput('available_labels', labelNames.join(','));
             core.info(`Found ${labelNames.length} labels: ${labelNames.join(', ')}`);
