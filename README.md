@@ -73,6 +73,14 @@ go run ./cmd/ingest -mapping mappings/sample.json -file testdata/deposits_sample
 curl -s 'localhost:8080/search?q=sample'
 ```
 
+The map is in `web/`. It proxies tiles, search and deposit details to the API.
+
+```bash
+cd web && npm install && npm run dev
+```
+
+Open `http://localhost:3000`. The database currently holds the sample deposits only.
+
 ## Tests
 
 ```bash
