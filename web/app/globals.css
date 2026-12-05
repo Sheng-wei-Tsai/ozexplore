@@ -225,15 +225,22 @@ button:active { transform: translateY(1px); }
     left: 8px;
     right: 8px;
     width: auto;
+    gap: 8px 12px;
+    padding: 8px 10px;
   }
-  .search { width: 100%; max-width: none; }
+  .brand { font-size: 20px; }
+  .brand span { display: none; }
+  .search { flex: 1 1 140px; width: auto; max-width: none; }
   .detail {
     top: auto;
-    bottom: 36px;
+    bottom: 8px;
     left: 8px;
     right: 8px;
     width: auto;
+    max-height: 42vh;
+    overflow: auto;
   }
+  .detail h2 { font-size: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
