@@ -19,7 +19,7 @@ defaults:
 jobs:
   review:
     runs-on: 'ubuntu-latest'
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: 'read'
       id-token: 'write'
@@ -57,74 +57,40 @@ jobs:
           PULL_REQUEST_NUMBER: '${{ github.event.pull_request.number || github.event.issue.number }}'
           ADDITIONAL_CONTEXT: '${{ inputs.additional_context }}'
 
+      # The 2026-12-05 failure was a free-tier per-minute token limit. The API
+      # asked for a 59s wait. One delayed retry covers that window. This does
+      # not wait out a daily cap or the Gemini app's 5-hour usage window.
       - name: 'Run Gemini pull request review'
-        uses: 'google-github-actions/run-gemini-cli@07d4f8d2ee4a891b5e2541e0ea2c78536ed7147d' # main 2026-11-29; matches the copied example workflows (v0 = v0.1.22 bundles older commands)
         id: 'gemini_pr_review'
-        env:
-          GEMINI_CLI_TRUST_WORKSPACE: 'true'
-          GITHUB_TOKEN: '${{ steps.mint_identity_token.outputs.token || secrets.GITHUB_TOKEN || github.token }}'
-          GEMINI_API_KEY: '${{ secrets.GEMINI_API_KEY }}'
+        continue-on-error: true
+        uses: './.github/actions/gemini-pr-review'
         with:
-          gcp_location: '${{ vars.GOOGLE_CLOUD_LOCATION }}'
-          gcp_project_id: '${{ vars.GOOGLE_CLOUD_PROJECT }}'
-          gcp_service_account: '${{ vars.SERVICE_ACCOUNT_EMAIL }}'
-          gcp_workload_identity_provider: '${{ vars.GCP_WIF_PROVIDER }}'
+          github_token: '${{ steps.mint_identity_token.outputs.token || secrets.GITHUB_TOKEN || github.token }}'
           gemini_api_key: '${{ secrets.GEMINI_API_KEY }}'
-          gemini_cli_version: '${{ vars.GEMINI_CLI_VERSION }}'
-          gemini_debug: '${{ fromJSON(vars.GEMINI_DEBUG || vars.ACTIONS_STEP_DEBUG || false) }}'
-          gemini_model: '${{ vars.GEMINI_MODEL || ''gemini-3.5-flash-lite'' }}'
           google_api_key: '${{ secrets.GOOGLE_API_KEY }}'
-          use_gemini_code_assist: '${{ vars.GOOGLE_GENAI_USE_GCA }}'
-          use_vertex_ai: '${{ vars.GOOGLE_GENAI_USE_VERTEXAI }}'
-          upload_artifacts: '${{ vars.UPLOAD_ARTIFACTS }}'
-          workflow_name: 'gemini-review'
-          # Explicitly set the PR number to handle `issue_comment` triggers (which GitHub treats as issues, not PRs)
-          github_pr_number: '${{ github.event.pull_request.number || github.event.issue.number }}'
-          settings: |-
-            {
-              "model": {
-                "maxSessionTurns": 25
-              },
-              "telemetry": {
-                "enabled": true,
-                "target": "local",
-                "outfile": ".gemini/telemetry.log"
-              },
-              "mcpServers": {
-                "github": {
-                  "command": "docker",
-                  "args": [
-                    "run",
-                    "-i",
-                    "--rm",
-                    "-e",
-                    "GITHUB_PERSONAL_ACCESS_TOKEN",
-                    "ghcr.io/github/github-mcp-server:v0.27.0"
-                  ],
-                  "includeTools": [
-                    "add_comment_to_pending_review",
-                    "pull_request_read",
-                    "pull_request_review_write"
-                  ],
-                  "env": {
-                    "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
-                  }
-                }
-              },
-              "tools": {
-                "core": ["activate_skill", "read_file", "read_many_files", "list_directory", "glob", "grep_search", "mcp_github_pull_request_read", "mcp_github_pull_request_review_write", "mcp_github_add_comment_to_pending_review"]
-              }
-            }
-          extensions: |
-            [
-              "https://github.com/gemini-cli-extensions/code-review"
-            ]
-          prompt: '/pr-code-review Repository: ${{ github.repository }}. Pull request number: ${{ github.event.pull_request.number || github.event.issue.number }}. Use the exact GitHub tool names listed in GEMINI.md (mcp_github_pull_request_read, mcp_github_pull_request_review_write, mcp_github_add_comment_to_pending_review).'
+
+      - name: 'Wait for the per-minute API window'
+        if: steps.gemini_pr_review.outcome == 'failure'
+        run: sleep 75
+
+      - name: 'Retry Gemini pull request review'
+        id: 'gemini_pr_review_retry'
+        if: steps.gemini_pr_review.outcome == 'failure'
+        continue-on-error: true
+        uses: './.github/actions/gemini-pr-review'
+        with:
+          github_token: '${{ steps.mint_identity_token.outputs.token || secrets.GITHUB_TOKEN || github.token }}'
+          gemini_api_key: '${{ secrets.GEMINI_API_KEY }}'
+          google_api_key: '${{ secrets.GOOGLE_API_KEY }}'
+
+      - name: 'Fail when both Gemini attempts failed'
+        if: steps.gemini_pr_review.outcome == 'failure' && steps.gemini_pr_review_retry.outcome != 'success'
+        run: exit 1
 
       - name: 'Log Gemini response'
-        if: '${{ always() }}'
+        if: always() && !cancelled()
         env:
-          GEMINI_SUMMARY: '${{ steps.gemini_pr_review.outputs.summary }}'
-          GEMINI_ERROR: '${{ steps.gemini_pr_review.outputs.error }}'
+          GEMINI_SUMMARY: '${{ steps.gemini_pr_review_retry.outputs.summary || steps.gemini_pr_review.outputs.summary }}'
+          GEMINI_ERROR: '${{ steps.gemini_pr_review_retry.outputs.error || steps.gemini_pr_review.outputs.error }}'
         run: |-
           printf '%s\n' '--- Gemini response ---' "${GEMINI_SUMMARY}" '--- Gemini errors ---' "${GEMINI_ERROR}"

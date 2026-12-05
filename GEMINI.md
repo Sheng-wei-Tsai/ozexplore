@@ -19,3 +19,9 @@ The review command names tools such as `pull_request_read.get` and `create_pendi
 - `mcp_github_add_comment_to_pending_review`: one call per inline comment.
 
 Get the diff from these tools, not from `.git` (it's outside the workspace). Always submit the review, even when there are no findings. In that case the summary says so.
+
+## API quota
+
+GitHub Actions calls Gemini with `secrets.GEMINI_API_KEY`. A free-tier per-minute 429 is what failed the review on 2026-12-05; the API asked for about a minute. `.github/workflows/gemini-review.yml` waits 75 seconds and tries once more. It does not hold a runner for a daily cap or for the Gemini app's 5-hour window.
+
+A Google AI Pro subscription refreshes Gemini app and AI Studio interactive usage. It is not attached to this API key. Higher API limits need a billed AI Studio key in `GEMINI_API_KEY`, or Vertex / Gemini Code Assist through the repository variables this workflow already reads (`GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_GENAI_USE_GCA`, and the GCP workload-identity variables). Antigravity is the CLI that uses a Google-account quota. This action does not call it.
