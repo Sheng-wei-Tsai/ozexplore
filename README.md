@@ -117,3 +117,21 @@ are not committed.
 ## Licence
 
 Code: MIT. Data: see each source's licence; attribution is shown in the app.
+
+## Regional atlas and offline use
+
+Use Python 3.9+, PostgreSQL client tools, and the configured PostGIS database. First fetch Queensland MINOCC as above. From the repository root:
+
+```sh
+for state in wa vic tas nsw qld-permits; do
+  python3 scripts/fetch_atlas.py "$state" "data/$state.geojson" || exit 1
+done
+for source in wa-minedex vic-minsite tas-mrt nsw-metindex; do
+  go run ./cmd/ingest -mapping "mappings/$source.json" -file "data/${source%%-*}.geojson" || exit 1
+done
+python3 scripts/import_qld_permits.py data/qld-permits.geojson
+python3 scripts/build_offline.py
+cd web && npm ci && npm run build && npm start
+```
+
+Open the regional atlas over HTTPS or localhost. Choose a region and select **Download for offline use** before disconnecting. The saved map works after reload and supports clusters, site names, IDs, commodity filters and Queensland permit outlines from zoom 6. The offline basemap shows generalised state boundaries. The national online map is available at `/national`. Regional snapshots are rebuilt from the accepted sites, independently of the additive PostGIS upserts.

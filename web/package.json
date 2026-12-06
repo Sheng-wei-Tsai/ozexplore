@@ -6,7 +6,8 @@
     "prebuild": "node scripts/copy-map-worker.mjs",
     "dev": "next dev --hostname 0.0.0.0 --port 3000",
     "build": "next build",
-    "start": "next start --hostname 0.0.0.0 --port 3000"
+    "start": "next start --hostname 0.0.0.0 --port 3000",
+    "postbuild": "node scripts/offline-shell.mjs"
   },
   "dependencies": {
     "maplibre-gl": "6.21.0",
