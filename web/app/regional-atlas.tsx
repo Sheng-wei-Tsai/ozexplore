@@ -46,6 +46,11 @@ export default function Atlas() {
     [saved, setSaved] = useState(false),
     [saving, setSaving] = useState(false),
     [ready, setReady] = useState(false);
+  const [permit, setPermit] = useState<{
+    label: string;
+    kind: string;
+    status: string;
+  } | null>(null);
   const meta = index[state];
   useEffect(() => {
     setState(localStorage.getItem("oz-last-state") || "QLD");
@@ -57,6 +62,7 @@ export default function Atlas() {
   useEffect(() => {
     if (!meta) return;
     let live = true;
+    setPermit(null);
     setPack(null);
     select(null);
     setQuery("");
@@ -105,6 +111,7 @@ export default function Atlas() {
     }
   }
   function focus(r: Row) {
+    setPermit(null);
     select(r);
     setQuery("");
     map.current?.jumpTo({ center: [r[2], r[3]], zoom: 12 });
@@ -145,6 +152,14 @@ export default function Atlas() {
     });
     map.current = m;
     m.addControl(new ml.NavigationControl({ showCompass: false }), "top-right");
+    m.addControl(new ml.ScaleControl({ unit: "metric" }), "bottom-left");
+    m.addControl(
+      new ml.GeolocateControl({
+        positionOptions: { enableHighAccuracy: true },
+        trackUserLocation: false,
+      }),
+      "top-right",
+    );
     m.on("load", () => {
       m.addSource("permits", {
         type: "geojson",
@@ -157,6 +172,30 @@ export default function Atlas() {
         minzoom: 6,
         layout: { visibility: "none" },
         paint: { "line-color": "#ad623b", "line-width": 1.4 },
+      });
+      m.addLayer(
+        {
+          id: "permit-areas",
+          type: "fill",
+          source: "permits",
+          minzoom: 6,
+          layout: { visibility: "none" },
+          paint: { "fill-color": "#ad623b", "fill-opacity": 0.08 },
+        },
+        "leases",
+      );
+      m.on("click", "permit-areas", (e) => {
+        if (m.queryRenderedFeatures(e.point, { layers: ["dots"] }).length)
+          return;
+        const p = e.features?.[0]?.properties;
+        if (p) {
+          select(null);
+          setPermit({
+            label: String(p.label),
+            kind: String(p.kind),
+            status: String(p.status),
+          });
+        }
       });
       m.addSource("sites", {
         type: "geojson",
@@ -178,7 +217,15 @@ export default function Atlas() {
           "circle-radius": [
             "case",
             ["has", "point_count"],
-            ["step", ["get", "point_count"], 13, 100, 17, 1000, 21],
+            [
+              "min",
+              54,
+              [
+                "max",
+                10,
+                ["*", 2, ["sqrt", ["to-number", ["get", "point_count"]]]],
+              ],
+            ],
             5,
           ],
           "circle-color": [
@@ -264,6 +311,13 @@ export default function Atlas() {
     });
   }, [ready, pack, mineral]);
   useEffect(() => {
+    if (!leases) setPermit(null);
+    if (map.current?.getLayer("permit-areas"))
+      map.current.setLayoutProperty(
+        "permit-areas",
+        "visibility",
+        leases ? "visible" : "none",
+      );
     if (map.current?.getLayer("leases"))
       map.current.setLayoutProperty(
         "leases",
@@ -274,8 +328,11 @@ export default function Atlas() {
   useEffect(() => {
     if (!selected || !map.current) return;
     const marker = new ml.Marker({ color: "#b35724" })
-      .setLngLat([selected[2], selected[3]]).addTo(map.current);
-    return () => { marker.remove(); };
+      .setLngLat([selected[2], selected[3]])
+      .addTo(map.current);
+    return () => {
+      marker.remove();
+    };
   }, [selected]);
   const q = query.trim().toLowerCase(),
     hits: Row[] = [];
@@ -367,6 +424,10 @@ export default function Atlas() {
             Permit outlines · zoom 6+
           </label>
         )}
+        <small className="atlasKey">
+          Circle area shows site count · 25–729 sites to scale; larger groups
+          capped. Tap a group to zoom.
+        </small>
         <section className="storage">
           <strong>{meta?.count.toLocaleString() || "…"} sites</strong>
           <span>
@@ -384,6 +445,26 @@ export default function Atlas() {
         <a href="/national">Online national map ↗</a>
       </aside>
       <div className="atlasMap" ref={node} />
+      {permit && (
+        <article className="siteCard">
+          <button aria-label="Close permit" onClick={() => setPermit(null)}>
+            ×
+          </button>
+          <small>Queensland resource authority</small>
+          <h2>{permit.label}</h2>
+          <p>
+            {permit.kind} · {permit.status}
+          </p>
+          <a
+            href="https://www.business.qld.gov.au/industries/mining-energy-water/resources/minerals-coal/online-services/searches"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Holder and contact register ↗
+          </a>
+          <p>Enter {permit.label} in the public report search (online).</p>
+        </article>
+      )}
       {selected && (
         <article className="siteCard">
           <button aria-label="Close details" onClick={() => select(null)}>
