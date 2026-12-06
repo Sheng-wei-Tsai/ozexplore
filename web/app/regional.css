@@ -159,3 +159,67 @@
     display: none;
   }
 }
+.fieldbook {
+  grid-column: 1/-1;
+  margin: 12px 0;
+  border-block: 1px solid #c8d6d0;
+  padding: 12px 0;
+}
+.fieldbook summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.fieldbook h2 {
+  margin: 12px 0;
+  font: 500 23px var(--serif);
+}
+.fieldbook h3,
+.fieldbook h4 {
+  margin: 12px 0 5px;
+}
+.fieldbook h3 {
+  font-size: 15px;
+}
+.fieldbook li,
+.fieldbook article {
+  margin: 6px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.fieldbook small {
+  display: block;
+}
+.fieldbook button {
+  color: white;
+  background: #205e53;
+  padding: 9px;
+  border-radius: 6px;
+}
+.fieldbook button:disabled {
+  background: #596f67;
+}
+.fieldbook article {
+  padding: 8px;
+  background: #eff4ef;
+}
+.fieldbook textarea {
+  padding: 8px;
+  resize: vertical;
+  border: 1px solid #a7bbb4;
+  border-radius: 6px;
+}
+
+/* The centre ring identifies the exact point that the notebook will record. */
+.atlas:has(.fieldbook[open]) .atlasMap::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+  border: 2px solid #174e43;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px white;
+}

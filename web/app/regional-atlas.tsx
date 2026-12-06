@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { Feature, Geometry } from "geojson";
 import "./regional.css";
+import Fieldbook from "./fieldbook";
 type Row = [string, string, number, number, string[], string | null];
 type Pack = [Row[], Feature<Geometry>[]];
 type Meta = { file: string; count: number; bytes: number; built: string };
@@ -442,6 +443,24 @@ export default function Atlas() {
           </button>
           <small role="status">{notice}</small>
         </section>
+        <Fieldbook
+          site={
+            selected && meta
+              ? {
+                  id: selected[0],
+                  name: selected[1],
+                  lon: selected[2],
+                  lat: selected[3],
+                  region: state,
+                  edition: meta.file,
+                }
+              : null
+          }
+          centre={() => {
+            const point = map.current?.getCenter();
+            return point ? { lon: point.lng, lat: point.lat } : null;
+          }}
+        />
         <a href="/national">Online national map ↗</a>
       </aside>
       <div className="atlasMap" ref={node} />
