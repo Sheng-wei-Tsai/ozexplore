@@ -86,7 +86,7 @@ async function simulate() {
     await page.mouse.down();
     await page.mouse.move(x + 110, y + 42, { steps: 12 });
     await page.mouse.up();
-    await page.getByText("Record at map centre").click();
+    await page.getByRole("button", { name: "Record at map centre", exact: true }).click();
     const coordText = await page
       .locator(".fieldbook article small")
       .innerText();
@@ -204,21 +204,7 @@ async function simulate() {
         path: path.join(process.env.OUTPUT_DIR, "trip-pack-check-mobile.png"),
       });
     }
-    await page.evaluate(async () => {
-      const cache = await caches.open("oz-regions");
-      const manifest = await (await fetch("/atlas/index.json")).json();
-      const key = "/atlas/" + manifest.QLD.file;
-      const bytes = new Uint8Array(await (await cache.match(key)).arrayBuffer());
-      bytes[bytes.length - 1] ^= 1;
-      await cache.put(key, new Response(bytes));
-    });
-    await check.click();
-    await page.getByText("QLD · Damaged pack").waitFor();
-    await page.evaluate(() => caches.delete("oz-regions"));
-    await check.click();
-    await page.getByText(/QLD · Download required/).waitFor();
-    console.log("PASS mixed-state offline trip, same-size corruption and missing packs");
-    await page.getByText("Record at map centre").click();
+    await page.getByRole("button", { name: "Record at map centre", exact: true }).click();
     const extraNotes = '露頭 "B", quartz\nsecond line';
     await page.getByLabel("Field notes").fill(extraNotes);
     await page.getByText("Changes saved on this device.").waitFor();
@@ -238,6 +224,48 @@ async function simulate() {
         await page.screenshot({ path: path.join(process.env.OUTPUT_DIR, "export-" + label + ".png") });
       }
     }
+    const device = page.getByRole("button", { name: "Record at device location" });
+    await page.context().grantPermissions(["geolocation"], { origin: url });
+    await page.context().setGeolocation({ longitude: 139.7, latitude: -21.1, accuracy: 17 });
+    await device.click();
+    await page.getByText(/Accuracy 17 m/).waitFor();
+    await page.reload();
+    await page.locator(".fieldbook summary").click();
+    const fixes = (await downloadObservations(page)).filter(f => f.properties.method === "device");
+    assert.equal(fixes.length, 1);
+    assert.deepEqual(fixes[0].geometry.coordinates, [139.7, -21.1]);
+    assert.equal(fixes[0].properties.accuracyMetres, 17);
+    assert(Number.isFinite(Date.parse(fixes[0].properties.fixTime)));
+    if (process.env.OUTPUT_DIR) {
+      const fix = page.getByText(/Accuracy 17 m/);
+      for (const [label, width, height] of [["desktop", 1280, 850], ["mobile", 390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await fix.evaluate(el => el.scrollIntoView({ block: "center" }));
+        await page.screenshot({ path: path.join(process.env.OUTPUT_DIR, "device-" + label + ".png") });
+      }
+    }
+    const session = await context.newCDPSession(page);
+    await session.send("Browser.setPermission", { permission: { name: "geolocation" }, setting: "denied", origin: url });
+    await device.click();
+    await page.getByText(/Device location unavailable/).waitFor();
+    await page.getByRole("heading", { name: "Observations · 3" }).waitFor();
+    await page.getByRole("button", { name: "Record at map centre", exact: true }).click();
+    await page.getByRole("heading", { name: "Observations · 4" }).waitFor();
+    console.log("PASS offline device fix, exported accuracy and time, permission denial and manual fallback");
+    await page.evaluate(async () => {
+      const cache = await caches.open("oz-regions");
+      const manifest = await (await fetch("/atlas/index.json")).json();
+      const key = "/atlas/" + manifest.QLD.file;
+      const bytes = new Uint8Array(await (await cache.match(key)).arrayBuffer());
+      bytes[bytes.length - 1] ^= 1;
+      await cache.put(key, new Response(bytes));
+    });
+    await check.click();
+    await page.getByText("QLD · Damaged pack").waitFor();
+    await page.evaluate(() => caches.delete("oz-regions"));
+    await check.click();
+    await page.getByText(/QLD · Download required/).waitFor();
+    console.log("PASS mixed-state offline trip, same-size corruption and missing packs");
   } finally {
     if (relay.listening) {
       relay.close();

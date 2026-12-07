@@ -18,7 +18,9 @@ type Observation = {
   created: string;
   lon: number;
   lat: number;
-  method: "map-centre";
+  method: "map-centre" | "device";
+  accuracyMetres?: number;
+  fixTime?: string;
   sample: string;
   notes: string;
   complete: boolean;
@@ -119,6 +121,41 @@ export default function Fieldbook({
       setBusy(false);
     }
   }
+  function recordPosition(method: Observation["method"]) {
+    void action(async (db) => {
+      let point;
+      let fix: Pick<Observation, "accuracyMetres" | "fixTime"> = {};
+      if (method === "device") {
+        setStatus("Getting device location…");
+        try {
+          const position = await new Promise<GeolocationPosition>((resolve, reject) =>
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true, maximumAge: 0, timeout: 15000,
+            }),
+          );
+          point = { lon: position.coords.longitude, lat: position.coords.latitude };
+          fix = { accuracyMetres: position.coords.accuracy, fixTime: new Date(position.timestamp).toISOString() };
+        } catch {
+          setStatus("Device location unavailable. Retry or record at map centre.");
+          return;
+        }
+      } else {
+        point = centre();
+        if (!point) {
+          setStatus("Open a region map to choose a point.");
+          return;
+        }
+      }
+      const obs: Observation = {
+        id: crypto.randomUUID(), created: new Date().toISOString(),
+        ...point, ...fix, method, sample: "", notes: "", complete: false,
+      };
+      await write(db, "observations", (t) => t.add(obs));
+      setObservations((rows) => [...rows, obs]);
+      setStatus("Draft saved on this device.");
+    });
+  }
+
   async function exportObservations() {
     const db = database.current;
     if (!db) return;
@@ -137,6 +174,8 @@ export default function Fieldbook({
             trip,
             created: record.created,
             method: record.method,
+            accuracyMetres: record.accuracyMetres,
+            fixTime: record.fixTime,
             status: record.complete ? "recorded" : "draft",
             sample: record.sample,
             notes: record.notes,
@@ -274,30 +313,10 @@ export default function Fieldbook({
               </button>
             )}
             <h3>Observations · {observations.length}</h3>
-            <button
-              disabled={busy}
-              onClick={() =>
-                void action(async (db) => {
-                  const point = centre();
-                  if (!point) {
-                    setStatus("Open a region map to choose a point.");
-                    return;
-                  }
-                  const obs: Observation = {
-                    id: crypto.randomUUID(),
-                    created: new Date().toISOString(),
-                    ...point,
-                    method: "map-centre",
-                    sample: "",
-                    notes: "",
-                    complete: false,
-                  };
-                  await write(db, "observations", (t) => t.add(obs));
-                  setObservations((rows) => [...rows, obs]);
-                  setStatus("Draft saved on this device.");
-                })
-              }
-            >
+            <button disabled={busy} onClick={() => recordPosition("device")}>
+              Record at device location
+            </button>
+            <button disabled={busy} onClick={() => recordPosition("map-centre")}>
               Record at map centre
             </button>
             <button
@@ -315,7 +334,8 @@ export default function Fieldbook({
                     {r.complete ? "Recorded observation" : "Draft observation"}
                   </h4>
                   <small>
-                    {r.created} · Map centre · WGS84
+                    {r.created} · {r.method === "device" ? "Device location" : "Map centre"} · WGS84
+                    {r.method === "device" && <> · Accuracy {r.accuracyMetres} m · Fix {r.fixTime}</>}
                     <br />
                     {r.lat.toFixed(5)}, {r.lon.toFixed(5)}
                   </small>
