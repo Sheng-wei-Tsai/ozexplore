@@ -104,60 +104,9 @@
 .siteCard p {
   margin: 4px 0;
 }
-.atlasPanel > a {
+.atlasTools > a {
   color: #285d53;
   font-size: 13px;
-}
-@media (max-width: 700px) {
-  .atlas {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-  }
-  .atlasPanel {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: end;
-    gap: 4px 10px;
-    padding: 9px 12px;
-    max-height: 45dvh;
-  }
-  .atlasPanel h1 {
-    font-size: 25px;
-  }
-  .atlasPanel > p {
-    margin: 0;
-    font-size: 12px;
-  }
-  .atlasPanel label,
-  .storage {
-    margin: 2px 0;
-  }
-  .atlasPanel .storage {
-    padding: 0;
-    border: 0;
-  }
-  .storage strong,
-  .storage span {
-    font-size: 12px;
-  }
-  .storage button {
-    padding: 6px;
-  }
-  .atlasHits {
-    grid-column: 1/-1;
-  }
-  .siteCard {
-    left: 8px;
-    right: 8px;
-    bottom: 26px;
-  }
-  .atlasPanel input:not([type="checkbox"]),
-  .atlasPanel select {
-    padding: 6px;
-  }
-  .atlasPanel small:empty {
-    display: none;
-  }
 }
 .fieldbook {
   grid-column: 1/-1;
@@ -222,4 +171,107 @@
   border: 2px solid #174e43;
   border-radius: 50%;
   box-shadow: 0 0 0 2px white;
+}
+
+.phoneHeader, .phoneNav, .phoneTitle, .mapHeading, .phoneMapStatus { display: none; }
+
+@media (max-width: 700px) {
+  .atlas {
+    --ink: #173e38;
+    --paper: #fafbf7;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    isolation: isolate;
+  }
+  .phoneHeader {
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--ink);
+    color: white;
+    padding: max(8px, env(safe-area-inset-top)) 16px 8px;
+  }
+  .wordmark { font: 500 30px/1 var(--serif); letter-spacing: -.04em; }
+  .phoneHeader button {
+    min-width: 68px; min-height: 44px;
+    background: #29534c; color: white; border-radius: 8px;
+    font-weight: 650;
+  }
+  .atlasMap, .atlasPanel { grid-area: 2 / 1; }
+  .atlasPanel {
+    background: var(--paper); padding: 18px 18px 32px;
+    box-shadow: none; overscroll-behavior: contain;
+  }
+  .atlas[data-view="Map"] .atlasPanel,
+  .atlasPanel > h1, .atlasPanel > p,
+  .atlas[data-view="Search"] .fieldbook,
+  .atlas[data-view="Notebook"] .atlasTools,
+  .atlas:not([data-view="Map"]) .siteCard,
+  .atlas:not([data-view="Map"]) .mapHeading { display: none; }
+  .atlas:not([data-view="Map"]) .atlasMap { visibility: hidden; }
+  .phoneTitle { display: block; font: 500 34px/1.2 var(--serif); margin: 4px 0 18px; }
+  .notebookTitle { display: none; }
+  .atlas[data-view="Notebook"] .notebookTitle { display: block; }
+  .mapHeading {
+    grid-area: 2 / 1; align-self: start; justify-self: start;
+    display: block; pointer-events: none; margin: 12px;
+    background: #fffffff2; padding: 9px 14px 8px; border-left: 3px solid var(--ink);
+    box-shadow: 0 2px 8px #12332b1c; z-index: 1;
+  }
+  .mapHeading h1 { font: 500 24px/1 var(--serif); margin: 0; }
+  .mapHeading span { font-size: 12px; }
+  .phoneNav {
+    display: flex; grid-row: 3; background: var(--paper); border-top: 1px solid #bacac0;
+    padding: 0 8px env(safe-area-inset-bottom); z-index: 4;
+  }
+  .phoneNav button {
+    flex: 1; display: grid; justify-items: center; align-content: center; gap: 3px;
+    min-height: 62px; color: #52645f; background: transparent;
+    border-top: 3px solid transparent; font-size: 13px;
+  }
+  .phoneNav button[aria-current] { border-color: var(--ink); color: var(--ink); font-weight: 750; }
+  .phoneMapStatus:not(:empty) {
+    display: block; grid-area: 2 / 1; align-self: end; justify-self: center;
+    z-index: 1; margin: 0 16px 42px; padding: 8px 12px; background: white; border-radius: 4px;
+    font-size: 13px; pointer-events: none;
+  }
+  .atlas:not([data-view="Map"]) .phoneMapStatus { display: none; }
+  .siteCard {
+    grid-area: 2 / 1; left: 10px; right: 10px; bottom: 34px; z-index: 2;
+    padding: 14px 46px 12px 16px; max-height: 48%; overflow: auto;
+  }
+  .siteCard button, .maplibregl-ctrl-group button { min-height: 44px; min-width: 44px; }
+  .siteCard button { top: 1px; right: 2px; }
+  .atlasPanel input:not([type="checkbox"]), .atlasPanel select, .atlasPanel textarea {
+    font-size: 16px; min-height: 44px; min-width: 0;
+  }
+  .atlasPanel button, .atlasPanel .check { min-height: 44px; }
+  .atlasPanel small:empty { display: none; }
+  .fieldbook { border: 0; margin: 0; padding: 0; }
+  .fieldbook summary { display: none; }
+  .fieldbook button { margin: 2px 4px 2px 0; padding: 10px 14px; }
+  .fieldbook h2 { font-size: 27px; }
+  .fieldbook h3 { border-top: 1px solid #c7d5ca; padding-top: 16px; margin-top: 18px; }
+  .fieldbook article { margin-block: 12px; padding: 14px; border-left: 3px solid #669183; }
+  .fieldbook ul { padding: 0; list-style: none; }
+  .fieldbook li { margin-block: 10px; }
+  .atlas :focus-visible { outline: 3px solid #ba6c25; outline-offset: 2px; }
+}
+
+@media (max-width: 700px) {
+  .atlas:not([data-view="Map"]) .atlasMap .maplibregl-ctrl-attrib,
+  .atlas:not([data-view="Map"]) .atlasMap .maplibregl-ctrl-attrib-inner {
+    display: none;
+  }
+  .fieldbook button:not(.recordAction) {
+    color: #17463e; background: #e6eee8;
+  }
+  .fieldbook button:disabled { opacity: .65; }
+  .fieldbook li button {
+    width: 100%; text-align: left; margin: 0 0 2px;
+  }
+  .fieldbook textarea { font-family: inherit; min-height: 78px; }
+  .fieldbook article h4 { font: 500 22px/1.2 var(--serif); margin: 0 0 6px; }
+  .fieldbook .recordAction { width: 100%; margin: 3px 0; }
 }

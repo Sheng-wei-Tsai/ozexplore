@@ -34,6 +34,16 @@ const licences: Record<string, string> = {
   NSW: "https://data.nsw.gov.au/data/dataset/nsw-mineral-occurrences",
 };
 export default function Atlas() {
+  const [phoneView, setPhoneView] = useState<"Map" | "Search" | "Notebook">("Map");
+  const panel = useRef<HTMLElement>(null);
+  function openPhoneView(view: typeof phoneView) {
+    setPhoneView(view);
+    if (panel.current) {
+      panel.current.scrollTop = 0;
+      const book = panel.current.querySelector("details");
+      if (view === "Notebook" && book) book.open = true;
+    }
+  }
   const node = useRef<HTMLDivElement>(null),
     map = useRef<ml.Map | null>(null);
   const [state, setState] = useState("QLD"),
@@ -125,6 +135,7 @@ export default function Atlas() {
     }
   }
   function focus(r: Row) {
+    setPhoneView("Map");
     setGroupCount(null);
     setPermit(null);
     select(r);
@@ -361,10 +372,16 @@ export default function Atlas() {
       }
     }
   return (
-    <main className="atlas">
-      <aside className="atlasPanel">
+    <main className="atlas" data-view={phoneView}>
+      <header className="phoneHeader">
+        <div className="wordmark">OzExplore</div>
+        <button onClick={() => openPhoneView("Search")} aria-label="Change region">{state} <span aria-hidden="true">⌄</span></button>
+      </header>
+      <aside className="atlasPanel" ref={panel}>
         <h1>OzExplore</h1>
         <p>Australian mineral atlas</p>
+        <div className="atlasTools">
+        <h2 className="phoneTitle">Search the atlas</h2>
         <label>
           Region
           <select
@@ -455,8 +472,12 @@ export default function Atlas() {
           </button>
           <small role="status">{notice}</small>
         </section>
+        <a href="/national">Online national map ↗</a>
+        </div>
+        <h2 className="phoneTitle notebookTitle">Field notebook</h2>
         <Fieldbook
           openSite={s => {
+            setPhoneView("Map");
             select(null);
             setPermit(null);
             setMineral("");
@@ -481,9 +502,22 @@ export default function Atlas() {
             return point ? { lon: point.lng, lat: point.lat } : null;
           }}
         />
-        <a href="/national">Online national map ↗</a>
       </aside>
       <div className="atlasMap" ref={node} />
+      <div className="mapHeading">
+        <h1>{names[state]}</h1>
+        <span>{mineral || "Mineral sites"}{meta && !mineral ? " · " + meta.count.toLocaleString("en-AU") : ""}</span>
+      </div>
+      <div className="phoneMapStatus" role="status">{!pack && notice ? notice : groupCount !== null ? groupCount.toLocaleString("en-AU") + " sites in selected group" : ""}</div>
+      <nav className="phoneNav" aria-label="Atlas navigation">
+        {(["Map", "Search", "Notebook"] as const).map(view => (
+          <button key={view} aria-current={phoneView === view ? "page" : undefined} onClick={() => openPhoneView(view)}>
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+              {view === "Map" ? <path d="M2.5 5.5 9 3l6 2.5L21.5 3v15.5L15 21l-6-2.5L2.5 21z M9 3v15.5 M15 5.5V21"/> : view === "Search" ? <><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></> : <path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M8 3v18 M11 8h5 M11 12h4"/>}
+            </svg>{view}
+          </button>
+        ))}
+      </nav>
       {bookmark && !selected && (
         <article className="siteCard">
           <h2>{bookmark.name}</h2>
@@ -491,6 +525,7 @@ export default function Atlas() {
           <p>{notice || (loadedRegion === bookmark.region && pack ? "Saved site snapshot" : "Opening region…")}</p>
           <button aria-label="Return to notebook" onClick={() => {
             setBookmark(null);
+            openPhoneView("Notebook");
             document.querySelector<HTMLElement>(".fieldbook summary")?.focus();
           }}>×</button>
         </article>

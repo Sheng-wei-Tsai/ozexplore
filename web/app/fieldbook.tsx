@@ -497,12 +497,14 @@ function TripNotebook({
           <h3>Observations · {observations.length}</h3>
           <button
             disabled={active.archived || busy}
+            className="recordAction"
             onClick={() => recordPosition("device")}
           >
             Record at device location
           </button>
           <button
             disabled={active.archived || busy}
+            className="recordAction"
             onClick={() => recordPosition("map-centre")}
           >
             Record at map centre

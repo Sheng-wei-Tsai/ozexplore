@@ -57,12 +57,12 @@ async function simulate() {
     assert(await exportButton.isDisabled());
     // Bookmark a WA site online, but download only the QLD pack.
     const waId = "S0000001";
-    await page.getByLabel("Region").selectOption("WA");
+    await page.getByLabel("Region", { exact: true }).selectOption("WA");
     await page.getByLabel("Search sites").fill(waId);
     await page.locator(".atlasHits button").first().click();
     await page.getByText("Save selected site").click();
     await page.getByText("Saved sites · 1").waitFor();
-    await page.getByLabel("Region").selectOption("QLD");
+    await page.getByLabel("Region", { exact: true }).selectOption("QLD");
     await page.getByText("Saved on this device").waitFor();
     for (const id of ids) {
       await page.getByLabel("Search sites").fill(id);
@@ -150,6 +150,7 @@ async function simulate() {
     if (process.env.OUTPUT_DIR) {
       for (const [label, width, height] of [["desktop", 1280, 850], ["mobile", 390, 844]]) {
         await page.setViewportSize({ width, height });
+        if (width <= 700) await page.getByRole("navigation", {name:"Atlas navigation"}).getByRole("button", {name:"Notebook"}).click();
         await page.getByLabel("Sample bag 2").evaluate(input => input.scrollIntoView({ block: "center" }));
         await page.screenshot({ path: path.join(process.env.OUTPUT_DIR, "bags-" + label + ".png") });
       }
@@ -185,6 +186,7 @@ async function simulate() {
     await page.getByLabel("Return to notebook").click();
     await page.locator(".fieldbook li button").filter({hasText:"ERNEST HENRY"}).click();
     await page.locator(".siteCard h2").getByText("ERNEST HENRY").waitFor();
+    await page.getByRole("button", { name: "Close details" }).waitFor();
     await page.getByText("Saved on this device").waitFor();
     console.log(
       "PASS missing region reported offline; notebook remains available",
@@ -212,6 +214,7 @@ async function simulate() {
         path: path.join(process.env.OUTPUT_DIR, "trip-pack-check.png"),
       });
       await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("navigation", {name:"Atlas navigation"}).getByRole("button", {name:"Notebook"}).click();
       await check.locator("..").scrollIntoViewIfNeeded();
       await page.screenshot({
         path: path.join(process.env.OUTPUT_DIR, "trip-pack-check-mobile.png"),
@@ -233,10 +236,12 @@ async function simulate() {
       const button = page.getByRole("button", { name: "Export observations (.geojson)", exact: true });
       for (const [label, width, height] of [["desktop", 1280, 850], ["mobile", 390, 844]]) {
         await page.setViewportSize({ width, height });
+        if (width <= 700) await page.getByRole("navigation", {name:"Atlas navigation"}).getByRole("button", {name:"Notebook"}).click();
         await button.evaluate(el => el.scrollIntoView({ block: "center" }));
         await page.screenshot({ path: path.join(process.env.OUTPUT_DIR, "export-" + label + ".png") });
       }
     }
+    await page.setViewportSize({ width: 1280, height: 850 });
     const device = page.getByRole("button", { name: "Record at device location" });
     await page.context().grantPermissions(["geolocation"], { origin: url });
     await page.context().setGeolocation({ longitude: 139.7, latitude: -21.1, accuracy: 17 });
@@ -253,6 +258,7 @@ async function simulate() {
       const fix = page.getByText(/Accuracy 17 m/);
       for (const [label, width, height] of [["desktop", 1280, 850], ["mobile", 390, 844]]) {
         await page.setViewportSize({ width, height });
+        if (width <= 700) await page.getByRole("navigation", {name:"Atlas navigation"}).getByRole("button", {name:"Notebook"}).click();
         await fix.evaluate(el => el.scrollIntoView({ block: "center" }));
         await page.screenshot({ path: path.join(process.env.OUTPUT_DIR, "device-" + label + ".png") });
       }

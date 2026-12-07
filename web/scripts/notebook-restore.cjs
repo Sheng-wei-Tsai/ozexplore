@@ -139,6 +139,7 @@ async function simulate() {
         ["mobile", 390, 844],
       ]) {
         await page.setViewportSize({ width, height });
+        if (width <= 700) await page.getByRole("navigation", {name:"Atlas navigation"}).getByRole("button", {name:"Notebook"}).click();
         await page
           .getByLabel("Current trip")
           .evaluate((el) => el.scrollIntoView({ block: "start" }));
