@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import TripPackCheck, { type PackCatalogue } from "./trip-pack-check";
+
 type Site = {
   id: string;
   name: string;
@@ -56,9 +58,11 @@ function write(
 
 export default function Fieldbook({
   site,
+  catalogue,
   centre,
 }: {
   site: Site | null;
+  catalogue: PackCatalogue;
   centre: () => { lon: number; lat: number } | null;
 }) {
   const database = useRef<IDBDatabase | null>(null);
@@ -68,6 +72,7 @@ export default function Fieldbook({
   const [name, setName] = useState("");
   const [trip, setTrip] = useState("");
   const [sites, setSites] = useState<Site[]>([]);
+  const regions = [...new Set(sites.map((s) => s.region))].sort();
   const [observations, setObservations] = useState<Observation[]>([]);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -197,6 +202,15 @@ export default function Fieldbook({
                 </li>
               ))}
             </ul>
+            {regions.length > 0 && (
+              <TripPackCheck
+                key={JSON.stringify(
+                  regions.map((r) => [r, catalogue[r]?.file]),
+                )}
+                regions={regions}
+                catalogue={catalogue}
+              />
+            )}
             {site && (
               <button
                 disabled={busy || sites.some((s) => s.id === site.id)}

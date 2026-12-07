@@ -444,6 +444,7 @@ export default function Atlas() {
           <small role="status">{notice}</small>
         </section>
         <Fieldbook
+          catalogue={index}
           site={
             selected && meta
               ? {

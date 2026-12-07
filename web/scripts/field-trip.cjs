@@ -40,6 +40,15 @@ async function simulate() {
     await page.locator(".fieldbook summary").click();
     await page.getByLabel("Trip name").fill(trip);
     await page.getByText("Create trip").click();
+    // Bookmark a WA site online, but download only the QLD pack.
+    const waId = "S0000001";
+    await page.getByLabel("Region").selectOption("WA");
+    await page.getByLabel("Search sites").fill(waId);
+    await page.locator(".atlasHits button").first().click();
+    await page.getByText("Save selected site").click();
+    await page.getByText("Saved sites · 1").waitFor();
+    await page.getByLabel("Region").selectOption("QLD");
+    await page.getByText("Saved on this device").waitFor();
     for (const id of ids) {
       await page.getByLabel("Search sites").fill(id);
       await page.locator(".atlasHits button").first().click();
@@ -47,8 +56,8 @@ async function simulate() {
       await page.getByText("Site saved", { exact: true }).waitFor();
       assert(await page.getByText("Site saved", { exact: true }).isDisabled());
     }
-    await page.getByText("Saved sites · 3").waitFor();
-    console.log("PASS named trip and three unique site snapshots");
+    await page.getByText("Saved sites · 4").waitFor();
+    console.log("PASS named trip and four unique site snapshots in two states");
     const stopped = once(relay, "close");
     relay.close();
     relay.closeAllConnections();
@@ -110,7 +119,7 @@ async function simulate() {
       (await page.locator(".fieldbook li").allTextContents())
         .map((s) => s.split(":").at(-1))
         .sort(),
-      [...ids].sort(),
+      [...ids, waId].sort(),
     );
     assert.equal(await page.getByLabel("Sample ID").inputValue(), "007");
     assert.equal(await page.getByLabel("Field notes").inputValue(), notes);
@@ -152,6 +161,36 @@ async function simulate() {
         path: path.join(process.env.OUTPUT_DIR, "field-trip.png"),
       });
     }
+    const check = page.getByRole("button", { name: "Check trip packs" });
+    await check.click();
+    await page.getByText(/QLD · Pack verified/).waitFor();
+    await page.getByText(/WA · Download required/).waitFor();
+    await page.getByText(/Detailed roads and geological maps are unavailable/).waitFor();
+    if (process.env.OUTPUT_DIR) {
+      await check.locator("..").scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: path.join(process.env.OUTPUT_DIR, "trip-pack-check.png"),
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await check.locator("..").scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: path.join(process.env.OUTPUT_DIR, "trip-pack-check-mobile.png"),
+      });
+    }
+    await page.evaluate(async () => {
+      const cache = await caches.open("oz-regions");
+      const manifest = await (await fetch("/atlas/index.json")).json();
+      const key = "/atlas/" + manifest.QLD.file;
+      const bytes = new Uint8Array(await (await cache.match(key)).arrayBuffer());
+      bytes[bytes.length - 1] ^= 1;
+      await cache.put(key, new Response(bytes));
+    });
+    await check.click();
+    await page.getByText("QLD · Damaged pack").waitFor();
+    await page.evaluate(() => caches.delete("oz-regions"));
+    await check.click();
+    await page.getByText(/QLD · Download required/).waitFor();
+    console.log("PASS mixed-state offline trip, same-size corruption and missing packs");
   } finally {
     if (relay.listening) {
       relay.close();
