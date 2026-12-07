@@ -179,12 +179,12 @@ async function simulate() {
     console.log(
       "PASS offline cold launch after SIGKILL, search, recovery and finalisation",
     );
-    await page.getByLabel("Region").selectOption("WA");
-    await page
-      .getByText("Region unavailable. Connect once to download it.")
-      .waitFor();
-    await page.getByText("Recorded observation").waitFor();
-    await page.getByLabel("Region").selectOption("QLD");
+    await page.locator(".fieldbook li button").filter({hasText:"Pieces of Eight"}).click();
+    await page.locator(".siteCard").getByText(/Region unavailable/).waitFor();
+    assert.match(await page.locator(".siteCard").innerText(), /-?\d+\.\d{5}, \d+\.\d{5} · WGS84/);
+    await page.getByLabel("Return to notebook").click();
+    await page.locator(".fieldbook li button").filter({hasText:"ERNEST HENRY"}).click();
+    await page.locator(".siteCard h2").getByText("ERNEST HENRY").waitFor();
     await page.getByText("Saved on this device").waitFor();
     console.log(
       "PASS missing region reported offline; notebook remains available",

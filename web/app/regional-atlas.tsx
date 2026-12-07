@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { Feature, Geometry } from "geojson";
 import "./regional.css";
-import Fieldbook from "./fieldbook";
+import Fieldbook, {type Site} from "./fieldbook";
 type Row = [string, string, number, number, string[], string | null];
 type Pack = [Row[], Feature<Geometry>[]];
 type Meta = { file: string; count: number; bytes: number; built: string };
@@ -53,6 +53,8 @@ export default function Atlas() {
     kind: string;
     status: string;
   } | null>(null);
+  const [bookmark, setBookmark] = useState<Site | null>(null);
+  const [loadedRegion, setLoadedRegion] = useState("");
   const meta = index[state];
   useEffect(() => {
     setState(localStorage.getItem("oz-last-state") || "QLD");
@@ -82,6 +84,7 @@ export default function Atlas() {
         r.body.pipeThrough(new DecompressionStream("gzip")),
       ).json()) as Pack;
       if (live) {
+        setLoadedRegion(state);
         setPack(data);
         setSaved(!!cached);
         localStorage.setItem("oz-last-state", state);
@@ -93,6 +96,14 @@ export default function Atlas() {
       live = false;
     };
   }, [state, meta]);
+  useEffect(() => {
+    if (!bookmark || !ready || !pack || loadedRegion !== bookmark.region || !map.current) return;
+    const row = pack[0].find(r => r[0] === bookmark.id);
+    if (row) focus(row);
+    else map.current.jumpTo({ center: [bookmark.lon, bookmark.lat], zoom: 12 });
+    if (row) setBookmark(null);
+  }, [bookmark, ready, pack, loadedRegion]);
+
   async function save() {
     setSaving(true);
     try {
@@ -361,6 +372,7 @@ export default function Atlas() {
             disabled={saving}
             value={state}
             onChange={(e) => {
+              setBookmark(null);
               setState(e.target.value);
               setMineral("");
             }}
@@ -444,6 +456,13 @@ export default function Atlas() {
           <small role="status">{notice}</small>
         </section>
         <Fieldbook
+          openSite={s => {
+            select(null);
+            setPermit(null);
+            setMineral("");
+            setBookmark(s);
+            setState(s.region);
+          }}
           catalogue={index}
           site={
             selected && meta
@@ -465,6 +484,17 @@ export default function Atlas() {
         <a href="/national">Online national map ↗</a>
       </aside>
       <div className="atlasMap" ref={node} />
+      {bookmark && !selected && (
+        <article className="siteCard">
+          <h2>{bookmark.name}</h2>
+          <p>{bookmark.lat.toFixed(5)}, {bookmark.lon.toFixed(5)} · WGS84</p>
+          <p>{notice || (loadedRegion === bookmark.region && pack ? "Saved site snapshot" : "Opening region…")}</p>
+          <button aria-label="Return to notebook" onClick={() => {
+            setBookmark(null);
+            document.querySelector<HTMLElement>(".fieldbook summary")?.focus();
+          }}>×</button>
+        </article>
+      )}
       {permit && (
         <article className="siteCard">
           <button aria-label="Close permit" onClick={() => setPermit(null)}>

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import TripPackCheck, { type PackCatalogue } from "./trip-pack-check";
 
-type Site = {
+export type Site = {
   id: string;
   name: string;
   region: string;
@@ -67,10 +67,12 @@ function write(
 export default function Fieldbook({
   site,
   catalogue,
+  openSite,
   centre,
 }: {
   site: Site | null;
   catalogue: PackCatalogue;
+  openSite: (site: Site) => void;
   centre: () => { lon: number; lat: number } | null;
 }) {
   const database = useRef<IDBDatabase | null>(null);
@@ -289,7 +291,7 @@ export default function Fieldbook({
             <ul>
               {sites.map((s) => (
                 <li key={s.id}>
-                  {s.name}{" "}
+                  <button onClick={() => openSite(s)}>{s.name}</button>{" "}
                   <small>
                     {s.region} · {s.id}
                   </small>
