@@ -5,82 +5,106 @@ import { useEffect, useRef, useState } from "react";
 
 import TripPackCheck, { type PackCatalogue } from "./trip-pack-check";
 
-export type Site = {
-  id: string;
-  name: string;
-  region: string;
-  edition: string;
-  lon: number;
-  lat: number;
-};
-type Observation = {
-  id: string;
-  created: string;
-  lon: number;
-  lat: number;
-  method: "map-centre" | "device";
-  accuracyMetres?: number;
-  fixTime?: string;
-  sample: string;
-  extraBags?: Record<string, string>;
-  notes: string;
-  complete: boolean;
-};
+import { backup, restore, openBook, finished, read, write, type Site, type Observation, type Trip } from "./notebook-store";
+export type { Site } from "./notebook-store";
 
 function sampleIds(record: Observation) {
   return [record.sample, ...Object.values(record.extraBags ?? {})].filter(id => id.trim());
 }
 
-function openBook(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open("oz-fieldbook", 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("trip");
-      request.result.createObjectStore("sites", { keyPath: "id" });
-      request.result.createObjectStore("observations", { keyPath: "id" });
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-function read<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-function write(
-  db: IDBDatabase,
-  store: string,
-  change: (table: IDBObjectStore) => void,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(store, "readwrite", { durability: "strict" });
-    tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error);
-    change(tx.objectStore(store));
-  });
-}
-
-export default function Fieldbook({
-  site,
-  catalogue,
-  openSite,
-  centre,
-}: {
+type BookProps = {
   site: Site | null;
   catalogue: PackCatalogue;
   openSite: (site: Site) => void;
   centre: () => { lon: number; lat: number } | null;
-}) {
-  const database = useRef<IDBDatabase | null>(null);
+};
+
+export default function Fieldbook(props: BookProps) {
+  const [db, setDb] = useState<IDBDatabase | null>(null);
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [current, setCurrent] = useState("");
+  const [name, setName] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(0);
+
+  async function refresh(database: IDBDatabase) {
+    const tx = database.transaction(["trips","trip"]);
+    const [rows, active] = await Promise.all([
+      read<Trip[]>(tx.objectStore("trips").getAll()), read<string>(tx.objectStore("trip").get("current")),
+    ]);
+    setTrips(rows);
+    setCurrent(active || "");
+  }
+  useEffect(() => {
+    let live = true;
+    let connection: IDBDatabase | undefined;
+    openBook().then(async opened => {
+      if (!live) { opened.close(); return; }
+      connection = opened;
+      await refresh(opened);
+      if (live) setDb(opened);
+    }).catch(error => { if (live) setStatus(error.message || "Device storage unavailable."); });
+    return () => { live = false; connection?.close(); };
+  }, []);
+
+  async function run(work: (database: IDBDatabase) => Promise<void>) {
+    if (!db || busy) return;
+    setBusy(true);
+    setStatus("");
+    try { await work(db); }
+    catch (error) { setStatus(error instanceof Error ? error.message : "Notebook operation failed."); }
+    finally { setBusy(false); }
+  }
+
+  const active = trips.find(t => t.id === current);
+  return <details className="fieldbook"><summary>Field notebook</summary>
+    {db && <>
+      {!active && <form onSubmit={event => {
+        event.preventDefault();
+        if (!name.trim()) return;
+        void run(async database => {
+          const id = crypto.randomUUID();
+          const tx = database.transaction(["trips","trip"], "readwrite");
+          tx.objectStore("trips").add({ id, title: name.trim(), archived: false });
+          tx.objectStore("trip").put(id, "current");
+          await finished(tx);
+          await refresh(database);
+          setName("");
+        });
+      }}>
+        <label>Trip name<input value={name} maxLength={120} onChange={e => setName(e.target.value)} /></label>
+        <button disabled={busy || !name.trim()}>Create trip</button>
+      </form>}
+      {active && <TripNotebook key={active.id + revision} {...props} database={db} active={active} />}
+      {active && <button disabled={busy} onClick={() => void run(async database => {
+        const contents = await backup(database);
+        const url = URL.createObjectURL(new Blob([contents], { type: "application/json" }));
+        const link = document.createElement("a");
+        link.href = url; link.download = "ozexplore-notebook.json";
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      })}>Back up notebook</button>}
+      <label>Restore notebook backup<input type="file" accept=".json,application/json" disabled={busy} onChange={e => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) void run(async database => {
+          await restore(database, file);
+          await refresh(database);
+          setRevision(v => v + 1);
+          setStatus("Backup restored. Existing records kept.");
+        });
+      }}/></label>
+    </>}
+    <small role="status">{status}</small>
+  </details>;
+}
+
+function TripNotebook({ site, catalogue, openSite, centre, database, active }: BookProps & {database: IDBDatabase; active: Trip}) {
+  const trip = active.title;
   const revision = useRef(0);
   const [failedFields, setFailedFields] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
-  const [name, setName] = useState("");
-  const [trip, setTrip] = useState("");
   const [sites, setSites] = useState<Site[]>([]);
   const regions = [...new Set(sites.map((s) => s.region))].sort();
   const [observations, setObservations] = useState<Observation[]>([]);
@@ -88,40 +112,21 @@ export default function Fieldbook({
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
-    (async () => {
-      const db = await openBook();
-      if (!live) {
-        db.close();
-        return;
-      }
-      database.current = db;
-      const tx = db.transaction(["trip", "sites", "observations"]);
-      const [title, stops, records] = await Promise.all([
-        read(tx.objectStore("trip").get("active")),
-        read(tx.objectStore("sites").getAll()),
-        read(tx.objectStore("observations").getAll()),
-      ]);
-      if (live) {
-        setTrip(title ?? "");
-        setSites(stops);
-        setObservations(records);
-        setReady(true);
-      }
-    })().catch(() => {
-      if (live) setStatus("Device storage unavailable.");
-    });
-    return () => {
-      live = false;
-      database.current?.close();
-      database.current = null;
-    };
-  }, []);
+    const tx = database.transaction(["stops", "records"]);
+    Promise.all([
+      read<Site[]>(tx.objectStore("stops").index("byTrip").getAll(active.id)),
+      read<Observation[]>(tx.objectStore("records").index("byTrip").getAll(active.id)),
+    ]).then(([stops, records]) => {
+      if (live) { setSites(stops); setObservations(records); setReady(true); }
+    }).catch(() => { if (live) setStatus("Device storage unavailable."); });
+    return () => { live = false; };
+  }, [database, active.id]);
 
   async function action(work: (db: IDBDatabase) => Promise<void>) {
-    if (!database.current || busy) return;
+    if (busy) return;
     setBusy(true);
     try {
-      await work(database.current);
+      await work(database);
     } catch {
       setStatus("Could not save on this device. Check storage and retry.");
     } finally {
@@ -157,19 +162,18 @@ export default function Fieldbook({
         id: crypto.randomUUID(), created: new Date().toISOString(),
         ...point, ...fix, method, sample: "", notes: "", complete: false,
       };
-      await write(db, "observations", (t) => t.add(obs));
+      await write(db, "records", (t) => t.add({...obs, tripId: active.id}));
       setObservations((rows) => [...rows, obs]);
       setStatus("Draft saved on this device.");
     });
   }
 
   async function exportObservations() {
-    const db = database.current;
-    if (!db) return;
+    const db = database;
     try {
       // Reading from IndexedDB here waits for earlier edits to commit.
       const records = await read<Observation[]>(
-        db.transaction("observations").objectStore("observations").getAll(),
+        db.transaction("records").objectStore("records").index("byTrip").getAll(active.id),
       );
       const collection: FeatureCollection<Point> = {
         type: "FeatureCollection",
@@ -213,8 +217,7 @@ export default function Fieldbook({
     record: Observation,
     fields: Partial<Pick<Observation, "notes" | "sample" | "complete" | "extraBags">>,
   ) {
-    const db = database.current;
-    if (!db) return;
+    const db = database;
     const current = ++revision.current;
     // Each extra bag has its own key so edits to different bags merge across tabs.
     const merge = (saved: Observation): Observation => fields.extraBags
@@ -227,8 +230,8 @@ export default function Fieldbook({
     );
     setStatus("Saving changes…");
     // Merge only the edited fields within the transaction, including edits from other tabs.
-    write(db, "observations", (table) => {
-      const lookup = table.get(record.id);
+    write(db, "records", (table) => {
+      const lookup = table.get([active.id, record.id]);
       lookup.onsuccess = () => {
         if (!lookup.result || lookup.result.complete) {
           table.transaction.abort();
@@ -259,33 +262,8 @@ export default function Fieldbook({
       });
   }
   return (
-    <details className="fieldbook">
-      <summary>Field notebook</summary>
-      {ready &&
-        (!trip ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const title = name.trim();
-              if (title)
-                void action(async (db) => {
-                  await write(db, "trip", (t) => t.add(title, "active"));
-                  setTrip(title);
-                });
-            }}
-          >
-            <label>
-              Trip name
-              <input
-                value={name}
-                maxLength={120}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <button disabled={busy || !name.trim()}>Create trip</button>
-          </form>
-        ) : (
-          <>
+    <>
+      {ready && <>
             <h2>{trip}</h2>
             <h3>Saved sites · {sites.length}</h3>
             <ul>
@@ -312,7 +290,7 @@ export default function Fieldbook({
                 disabled={busy || sites.some((s) => s.id === site.id)}
                 onClick={() =>
                   void action(async (db) => {
-                    await write(db, "sites", (t) => t.put(site));
+                    await write(db, "stops", (t) => t.put({...site, tripId: active.id}));
                     setSites((rows) => [
                       ...rows.filter((s) => s.id !== site.id),
                       site,
@@ -400,13 +378,12 @@ export default function Fieldbook({
                   )}
                 </article>
               ))}
-          </>
-        ))}
+          </>}
       <small role="status">
         {failedFields.length
           ? "Changes could not be saved. Copy your text before closing or retry."
           : status}
       </small>
-    </details>
+    </>
   );
 }
