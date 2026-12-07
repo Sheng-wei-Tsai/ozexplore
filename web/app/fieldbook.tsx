@@ -22,9 +22,14 @@ type Observation = {
   accuracyMetres?: number;
   fixTime?: string;
   sample: string;
+  extraBags?: Record<string, string>;
   notes: string;
   complete: boolean;
 };
+
+function sampleIds(record: Observation) {
+  return [record.sample, ...Object.values(record.extraBags ?? {})].filter(id => id.trim());
+}
 
 function openBook(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -178,6 +183,7 @@ export default function Fieldbook({
             fixTime: record.fixTime,
             status: record.complete ? "recorded" : "draft",
             sample: record.sample,
+            samples: sampleIds(record),
             notes: record.notes,
           },
         })),
@@ -203,14 +209,19 @@ export default function Fieldbook({
 
   function update(
     record: Observation,
-    fields: Partial<Pick<Observation, "notes" | "sample" | "complete">>,
+    fields: Partial<Pick<Observation, "notes" | "sample" | "complete" | "extraBags">>,
   ) {
     const db = database.current;
     if (!db) return;
     const current = ++revision.current;
-    const keys = Object.keys(fields).map((key) => record.id + "/" + key);
+    // Each extra bag has its own key so edits to different bags merge across tabs.
+    const merge = (saved: Observation): Observation => fields.extraBags
+      ? { ...saved, ...fields, extraBags: { ...saved.extraBags, ...fields.extraBags } }
+      : { ...saved, ...fields };
+    const changed = fields.extraBags ? Object.keys(fields.extraBags) : Object.keys(fields);
+    const keys = changed.map((key) => record.id + "/" + key);
     setObservations((rows) =>
-      rows.map((r) => (r.id === record.id ? { ...r, ...fields } : r)),
+      rows.map((r) => (r.id === record.id ? merge(r) : r)),
     );
     setStatus("Saving changes…");
     // Merge only the edited fields within the transaction, including edits from other tabs.
@@ -221,7 +232,7 @@ export default function Fieldbook({
           table.transaction.abort();
           return;
         }
-        table.put({ ...lookup.result, ...fields });
+        table.put(merge(lookup.result));
       };
     })
       .then(() => {
@@ -341,7 +352,7 @@ export default function Fieldbook({
                   </small>
                   {r.complete ? (
                     <p>
-                      {r.sample}
+                      {sampleIds(r).join(", ")}
                       <br />
                       {r.notes}
                     </p>
@@ -356,6 +367,18 @@ export default function Fieldbook({
                           }
                         />
                       </label>
+                      {Object.entries(r.extraBags ?? {}).map(([key, value], index) => (
+                        <label key={key}>
+                          Sample bag {index + 2}
+                          <input
+                            value={value}
+                            onChange={(e) => update(r, { extraBags: { [key]: e.target.value } })}
+                          />
+                        </label>
+                      ))}
+                      <button onClick={() => update(r, { extraBags: { [crypto.randomUUID()]: "" } })}>
+                        Add sample bag
+                      </button>
                       <label>
                         Field notes
                         <textarea
@@ -364,13 +387,9 @@ export default function Fieldbook({
                         />
                       </label>
                       <button
-                        disabled={!r.sample.trim() && !r.notes.trim()}
+                        disabled={(!sampleIds(r).length && !r.notes.trim()) || failedFields.some(key => key.startsWith(r.id + "/"))}
                         onClick={() =>
-                          update(r, {
-                            complete: true,
-                            sample: r.sample,
-                            notes: r.notes,
-                          })
+                          update(r, { complete: true })
                         }
                       >
                         Finish observation

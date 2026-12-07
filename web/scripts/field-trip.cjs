@@ -94,6 +94,10 @@ async function simulate() {
     assert(Number.isFinite(lat) && Number.isFinite(lon));
     assert(Math.abs(lon - 140.704707837) > 0.0001);
     await page.getByLabel("Sample ID").fill("007");
+    const [singleBag] = await downloadObservations(page);
+    assert.deepEqual(singleBag.properties.samples, ["007"]);
+    await page.getByText("Add sample bag").click();
+    await page.getByLabel("Sample bag 2").fill("008");
     await page.getByLabel("Field notes").fill(notes);
     await page.getByText("Changes saved on this device.").waitFor();
     console.log(
@@ -137,11 +141,20 @@ async function simulate() {
       [...ids, waId].sort(),
     );
     assert.equal(await page.getByLabel("Sample ID").inputValue(), "007");
+    assert.equal(await page.getByLabel("Sample bag 2").inputValue(), "008");
     assert.equal(await page.getByLabel("Field notes").inputValue(), notes);
     assert.equal(
       await page.locator(".fieldbook article small").innerText(),
       coordText,
     );
+    if (process.env.OUTPUT_DIR) {
+      for (const [label, width, height] of [["desktop", 1280, 850], ["mobile", 390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await page.getByLabel("Sample bag 2").evaluate(input => input.scrollIntoView({ block: "center" }));
+        await page.screenshot({ path: path.join(process.env.OUTPUT_DIR, "bags-" + label + ".png") });
+      }
+      await page.setViewportSize({ width: 1280, height: 850 });
+    }
     const drafts = await downloadObservations(page);
     assert.equal(drafts.length, 1);
     const [draft] = drafts;
@@ -152,7 +165,7 @@ async function simulate() {
     assert.deepEqual(draft.geometry.coordinates.map(n => Number(n.toFixed(5))), [lon, lat]);
     assert.deepEqual(draft.properties, {
       trip, created: coordText.split(" · ")[0], method: "map-centre",
-      status: "draft", sample: "007", notes,
+      status: "draft", sample: "007", samples: ["007", "008"], notes,
     });
     await page.getByText("Finish observation").click();
     await page.getByText("Changes saved on this device.").waitFor();
@@ -161,7 +174,7 @@ async function simulate() {
     await page.getByText("Recorded observation").waitFor();
     assert.equal(
       await page.locator(".fieldbook article p").innerText(),
-      "007\n" + notes,
+      "007, 008\n" + notes,
     );
     console.log(
       "PASS offline cold launch after SIGKILL, search, recovery and finalisation",
