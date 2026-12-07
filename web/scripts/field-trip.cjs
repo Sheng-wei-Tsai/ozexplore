@@ -1,10 +1,22 @@
 const assert = require("node:assert/strict");
-const { mkdtemp, rm } = require("node:fs/promises");
+const { mkdtemp, readFile, rm } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const path = require("node:path");
 const http = require("node:http");
 const { once } = require("node:events");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+
+async function downloadObservations(page, outputPath) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export observations (.geojson)", exact: true }).click(),
+  ]);
+  assert(download.suggestedFilename().endsWith(".geojson"));
+  if (outputPath) await download.saveAs(outputPath);
+  const collection = JSON.parse(await readFile(await download.path(), "utf8"));
+  assert.equal(collection.type, "FeatureCollection");
+  return collection.features;
+}
 
 async function simulate() {
   const upstream = new URL(process.env.ATLAS_URL || "http://localhost:3000");
@@ -40,6 +52,9 @@ async function simulate() {
     await page.locator(".fieldbook summary").click();
     await page.getByLabel("Trip name").fill(trip);
     await page.getByText("Create trip").click();
+    const exportButton = page.getByRole("button", { name: "Export observations (.geojson)", exact: true });
+    await exportButton.waitFor({ timeout: 5000 });
+    assert(await exportButton.isDisabled());
     // Bookmark a WA site online, but download only the QLD pack.
     const waId = "S0000001";
     await page.getByLabel("Region").selectOption("WA");
@@ -127,6 +142,18 @@ async function simulate() {
       await page.locator(".fieldbook article small").innerText(),
       coordText,
     );
+    const drafts = await downloadObservations(page);
+    assert.equal(drafts.length, 1);
+    const [draft] = drafts;
+    assert.equal(draft.type, "Feature");
+    assert.equal(draft.geometry.type, "Point");
+    assert.equal(typeof draft.id, "string");
+    assert(draft.id.length > 0);
+    assert.deepEqual(draft.geometry.coordinates.map(n => Number(n.toFixed(5))), [lon, lat]);
+    assert.deepEqual(draft.properties, {
+      trip, created: coordText.split(" · ")[0], method: "map-centre",
+      status: "draft", sample: "007", notes,
+    });
     await page.getByText("Finish observation").click();
     await page.getByText("Changes saved on this device.").waitFor();
     await page.reload();
@@ -191,6 +218,26 @@ async function simulate() {
     await check.click();
     await page.getByText(/QLD · Download required/).waitFor();
     console.log("PASS mixed-state offline trip, same-size corruption and missing packs");
+    await page.getByText("Record at map centre").click();
+    const extraNotes = '露頭 "B", quartz\nsecond line';
+    await page.getByLabel("Field notes").fill(extraNotes);
+    await page.getByText("Changes saved on this device.").waitFor();
+    const exported = await downloadObservations(page, process.env.OUTPUT_DIR &&
+      path.join(process.env.OUTPUT_DIR, "observations.geojson"));
+    assert.equal(exported.length, 2);
+    assert.deepEqual(exported.find(f => f.id === draft.id), {
+      ...draft, properties: { ...draft.properties, status: "recorded" },
+    });
+    assert.equal(exported.find(f => f.id !== draft.id && f.properties.status === "draft")?.properties.notes, extraNotes);
+    console.log("PASS offline GeoJSON download, stable IDs, mixed statuses, WGS84 positions and sample 007");
+    if (process.env.OUTPUT_DIR) {
+      const button = page.getByRole("button", { name: "Export observations (.geojson)", exact: true });
+      for (const [label, width, height] of [["desktop", 1280, 850], ["mobile", 390, 844]]) {
+        await page.setViewportSize({ width, height });
+        await button.evaluate(el => el.scrollIntoView({ block: "center" }));
+        await page.screenshot({ path: path.join(process.env.OUTPUT_DIR, "export-" + label + ".png") });
+      }
+    }
   } finally {
     if (relay.listening) {
       relay.close();

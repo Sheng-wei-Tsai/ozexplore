@@ -1,5 +1,6 @@
 "use client";
 
+import type { FeatureCollection, Point } from "geojson";
 import { useEffect, useRef, useState } from "react";
 
 import TripPackCheck, { type PackCatalogue } from "./trip-pack-check";
@@ -118,6 +119,49 @@ export default function Fieldbook({
       setBusy(false);
     }
   }
+  async function exportObservations() {
+    const db = database.current;
+    if (!db) return;
+    try {
+      // Reading from IndexedDB here waits for earlier edits to commit.
+      const records = await read<Observation[]>(
+        db.transaction("observations").objectStore("observations").getAll(),
+      );
+      const collection: FeatureCollection<Point> = {
+        type: "FeatureCollection",
+        features: records.map((record) => ({
+          type: "Feature",
+          id: record.id,
+          geometry: { type: "Point", coordinates: [record.lon, record.lat] },
+          properties: {
+            trip,
+            created: record.created,
+            method: record.method,
+            status: record.complete ? "recorded" : "draft",
+            sample: record.sample,
+            notes: record.notes,
+          },
+        })),
+      };
+      const blob = new Blob([JSON.stringify(collection)], { type: "application/geo+json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "ozexplore-observations-" + new Date().toISOString().slice(0, 10) + ".geojson";
+      document.body.appendChild(link);
+      try {
+        link.click();
+      } finally {
+        link.remove();
+        // Let the browser take ownership of the download before releasing the blob.
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      }
+      setStatus("GeoJSON download started.");
+    } catch {
+      setStatus("Could not export saved observations. Please retry.");
+    }
+  }
+
   function update(
     record: Observation,
     fields: Partial<Pick<Observation, "notes" | "sample" | "complete">>,
@@ -255,6 +299,12 @@ export default function Fieldbook({
               }
             >
               Record at map centre
+            </button>
+            <button
+              disabled={!observations.length || busy || failedFields.length > 0}
+              onClick={exportObservations}
+            >
+              Export observations (.geojson)
             </button>
             {observations
               .slice()
