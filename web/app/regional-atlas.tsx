@@ -47,6 +47,7 @@ export default function Atlas() {
     [saved, setSaved] = useState(false),
     [saving, setSaving] = useState(false),
     [ready, setReady] = useState(false);
+  const [groupCount, setGroupCount] = useState<number | null>(null);
   const [permit, setPermit] = useState<{
     label: string;
     kind: string;
@@ -64,6 +65,7 @@ export default function Atlas() {
     if (!meta) return;
     let live = true;
     setPermit(null);
+    setGroupCount(null);
     setPack(null);
     select(null);
     setQuery("");
@@ -112,6 +114,7 @@ export default function Atlas() {
     }
   }
   function focus(r: Row) {
+    setGroupCount(null);
     setPermit(null);
     select(r);
     setQuery("");
@@ -202,7 +205,7 @@ export default function Atlas() {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
         cluster: true,
-        clusterRadius: 48,
+        clusterRadius: 60,
         clusterMaxZoom: 10,
         attribution:
           credits[state] +
@@ -215,24 +218,10 @@ export default function Atlas() {
         type: "circle",
         source: "sites",
         paint: {
-          "circle-radius": [
-            "case",
-            ["has", "point_count"],
-            [
-              "min",
-              54,
-              [
-                "max",
-                10,
-                ["*", 2, ["sqrt", ["to-number", ["get", "point_count"]]]],
-              ],
-            ],
-            5,
-          ],
+          "circle-radius": ["case", ["has", "point_count"], 17, 5],
           "circle-color": [
-            "case",
-            ["has", "point_count"],
-            "#216963",
+            "case", ["has", "point_count"],
+            ["step", ["get", "point_count"], "#49736b", 100, "#24605a", 1000, "#103f3b"],
             "#b35724",
           ],
           "circle-stroke-width": 1.5,
@@ -245,7 +234,15 @@ export default function Atlas() {
         source: "sites",
         filter: ["has", "point_count"],
         layout: {
-          "text-field": ["to-string", ["get", "point_count_abbreviated"]],
+          "text-field": [
+            "let", "n", ["to-number", ["get", "point_count"]],
+            ["case",
+              ["<", ["var", "n"], 100], ["to-string", ["var", "n"]],
+              ["<", ["var", "n"], 1000],
+              ["concat", ["*", 100, ["floor", ["/", ["var", "n"], 100]]], "+"],
+              ["concat", ["floor", ["/", ["var", "n"], 1000]], "k+"],
+            ],
+          ],
           "text-font": ["Arial"],
           "text-size": 12,
           "text-allow-overlap": true,
@@ -271,6 +268,9 @@ export default function Atlas() {
         const f = e.features?.[0];
         if (!f || f.geometry.type !== "Point") return;
         if (f.properties.cluster) {
+          select(null);
+          setPermit(null);
+          setGroupCount(Number(f.properties.point_count));
           const zoom = await (
             m.getSource("sites") as ml.GeoJSONSource
           ).getClusterExpansionZoom(f.properties.cluster_id);
@@ -404,6 +404,7 @@ export default function Atlas() {
             aria-label="Commodity"
             value={mineral}
             onChange={(e) => {
+              setGroupCount(null);
               setMineral(e.target.value);
               select(null);
             }}
@@ -426,8 +427,7 @@ export default function Atlas() {
           </label>
         )}
         <small className="atlasKey">
-          Circle area shows site count · 25–729 sites to scale; larger groups
-          capped. Tap a group to zoom.
+          {groupCount === null ? "Numbers count sites. Tap a group to zoom." : `Selected group: ${groupCount.toLocaleString("en-AU")} sites.`}
         </small>
         <section className="storage">
           <strong>{meta?.count.toLocaleString() || "…"} sites</strong>
