@@ -1,4 +1,5 @@
 "use client";
+import { matchesCommodity } from "./commodity";
 import * as ml from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
@@ -298,7 +299,7 @@ export default function Atlas() {
     s.setData({
       type: "FeatureCollection",
       features: pack[0].flatMap((r, idx) =>
-        mineral && !r[4].includes(mineral)
+        !matchesCommodity(r[4], mineral)
           ? []
           : [
               {
@@ -339,7 +340,7 @@ export default function Atlas() {
   if (q && pack)
     for (const r of pack[0]) {
       if (
-        (!mineral || r[4].includes(mineral)) &&
+        matchesCommodity(r[4], mineral) &&
         (r[1].toLowerCase().includes(q) ||
           r[0].toLowerCase().endsWith(":" + q) ||
           r[0].toLowerCase() === q)

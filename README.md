@@ -135,3 +135,11 @@ cd web && npm ci && npm run build && npm start
 ```
 
 Open the regional atlas over HTTPS or localhost. Choose a region and select **Download for offline use** before disconnecting. The saved map works after reload and supports clusters, site names, IDs, commodity filters and Queensland permit outlines from zoom 6. The offline basemap shows generalised state boundaries. The national online map is available at `/national`. Regional snapshots are rebuilt from the accepted sites, independently of the additive PostGIS upserts.
+
+## Development log and next steps
+
+Entries describe work on the linked feature branches. Check the linked pull requests for merge status.
+
+| Completed | Evidence | Next |
+| --- | --- | --- |
+| 2026-12-09 · Regional map and search now match commodity symbols regardless of case, including previously downloaded Queensland packs. | On the 21,380-site QLD snapshot the filter matches 10,058 gold sites and 5,487 copper sites. [Atlas PR #17](https://github.com/Sheng-wei-Tsai/ozexplore/pull/17) | Resolve remaining atlas review findings, including permit repeat-import coverage and national overview evidence. |
