@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
-const { readFile } = require("node:fs/promises");
+const { unzipSync, strFromU8 } = require("fflate");
+const { readFile, writeFile } = require("node:fs/promises");
 const path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 
@@ -109,19 +110,63 @@ async function simulate() {
         path: path.join(process.env.OUTPUT_DIR, "phone-photos.png"),
       });
     }
+    const exportName = "Export trip for QGIS (.zip)";
+    const tripId = await page.getByLabel("Current trip").inputValue();
+    await page.getByRole("button", { name: "New trip", exact: true }).click();
+    await page.getByLabel("Trip name").fill("Other trip");
+    await page.getByRole("button", { name: "Create trip" }).click();
+    await page.getByRole("heading", { name: "Other trip" }).waitFor();
+    await page.getByText("Record at map centre").click();
+    await page.getByLabel("Field notes").fill("Other trip only");
+    await page.getByText("Changes saved on this device.").waitFor();
+    const other = unzipSync(await downloaded(page, exportName));
+    assert.equal(
+      JSON.parse(strFromU8(other["photos.geojson"])).features.length,
+      0,
+    );
+    assert.equal(
+      JSON.parse(strFromU8(other["observations.geojson"])).features.length,
+      1,
+    );
+    await page.getByLabel("Current trip").selectOption(tripId);
+    await page.getByRole("heading", { name: "Outcrop photo trial" }).waitFor();
+    const zip = await downloaded(page, exportName);
+    if (process.env.OUTPUT_DIR)
+      await writeFile(path.join(process.env.OUTPUT_DIR, "handover.zip"), zip);
+    const archive = unzipSync(zip);
+    const points = JSON.parse(
+      strFromU8(archive["observations.geojson"]),
+    ).features;
+    assert.equal(points.length, 1);
+    assert.equal(points[0].properties.notes, "Photo acceptance fixture.");
+    assert.deepEqual(points[0].properties.samples, ["007", "008"]);
+    const media = JSON.parse(strFromU8(archive["photos.geojson"])).features;
+    assert.equal(media.length, 3);
+    for (const [i, fixture] of fixtures.entries()) {
+      const photo = media.find(
+        (f) => f.properties.original_name === fixture.name,
+      );
+      assert.equal(photo.properties.observation_id, points[0].id);
+      assert.equal(photo.properties.sample_id, [null, "007", "008"][i]);
+      assert.deepEqual(
+        Buffer.from(archive[photo.properties.photo_path]),
+        fixture.buffer,
+      );
+    }
+    console.log(
+      "PASS offline QGIS ZIP isolates two trips and preserves bag links and all three original images",
+    );
     const file = await downloaded(page, "Back up notebook");
     const clean = await browser.newPage(options);
     await clean.goto(url);
     await tab(clean, "Notebook");
     await clean.context().setOffline(true);
     for (let i = 0; i < 2; i++) {
-      await clean
-        .getByLabel("Restore notebook backup")
-        .setInputFiles({
-          name: "backup.json",
-          mimeType: "application/json",
-          buffer: file,
-        });
+      await clean.getByLabel("Restore notebook backup").setInputFiles({
+        name: "backup.json",
+        mimeType: "application/json",
+        buffer: file,
+      });
       await clean
         .getByText("Backup restored. Existing records kept.")
         .waitFor();

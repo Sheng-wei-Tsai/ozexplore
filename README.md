@@ -3,8 +3,7 @@
 A fast, offline-capable map of Australia's mineral deposits and mining tenements,
 built on public government data.
 
-> **Status:** backend milestone 1. Go API serving vector tiles, search and details from
-> PostGIS, with a GeoJSON ingest. The Next.js + MapLibre frontend and offline mode are next.
+> **Branch status:** Go/PostGIS API, regional offline atlas and mobile field notebook. See the development log below for integration status and planned work.
 
 ## Why
 
@@ -143,3 +142,17 @@ Entries describe work on the linked feature branches. Check the linked pull requ
 | Completed | Evidence | Next |
 | --- | --- | --- |
 | 2026-12-09 · Regional map and search now match commodity symbols regardless of case, including previously downloaded Queensland packs. | On the 21,380-site QLD snapshot the filter matches 10,058 gold sites and 5,487 copper sites. [Atlas PR #17](https://github.com/Sheng-wei-Tsai/ozexplore/pull/17) | Resolve remaining atlas review findings, including permit repeat-import coverage and national overview evidence. |
+| [#18](https://github.com/Sheng-wei-Tsai/ozexplore/issues/18) · Save bookmarks and field drafts offline. | [Offline crash recovery](docs/specs/18-field-trip.md) | Extend testing to physical phones. |
+| [#19](https://github.com/Sheng-wei-Tsai/ozexplore/issues/19) · Check bookmarked regions for missing or damaged offline packs. | [Trip pack check](docs/acceptance/19/) | Exercise interrupted pack updates and low storage. |
+| [#20](https://github.com/Sheng-wei-Tsai/ozexplore/issues/20) · Export observation points and notes as GeoJSON. | [Sample export](docs/acceptance/20/observations.geojson) | Included in the trip ZIP below. |
+| [#21](https://github.com/Sheng-wei-Tsai/ozexplore/issues/21) · Capture a device position with fix time and reported accuracy. | [Device observations](docs/acceptance/21/) | Check outdoor GNSS accuracy on phones. |
+| [#22](https://github.com/Sheng-wei-Tsai/ozexplore/issues/22) · Record multiple sample bags at one outcrop. | [Two-bag workflow](docs/acceptance/22/) | Verify sample labels during field handover. |
+| [#23](https://github.com/Sheng-wei-Tsai/ozexplore/issues/23) · Read compact cluster counts and tap for exact totals. | [Overview at two screen sizes](docs/acceptance/23/) | Check readability outdoors. |
+| [#24](https://github.com/Sheng-wei-Tsai/ozexplore/issues/24) · Open bookmarked sites across regions, including saved coordinates when a pack is missing. | [Mixed-state offline test](web/scripts/field-trip.cjs) | Field-test the bookmark workflow. |
+| [#25](https://github.com/Sheng-wei-Tsai/ozexplore/issues/25) · Back up and restore the complete notebook. | [Repeat import and damaged-file checks](web/scripts/notebook-restore.cjs) | Test large photo backups on devices. |
+| [#26](https://github.com/Sheng-wei-Tsai/ozexplore/issues/26) · Switch, archive and reopen independent trips. | [Trip migration and archive](docs/acceptance/26/) | Trial multi-day use. |
+| [#27](https://github.com/Sheng-wei-Tsai/ozexplore/issues/27) · Use Map, Search and Notebook from phone navigation. | [Phone workflow](docs/acceptance/27/) | Test the software keyboard and one-handed use on iOS and Android. |
+| [#28](https://github.com/Sheng-wei-Tsai/ozexplore/issues/28) · Attach original photos to outcrops and bags and include them in backups. | [Photo acceptance](docs/acceptance/28/) | Validate device camera selection. |
+| 2026-12-09 · [Single-trip QGIS handover (#29)](https://github.com/Sheng-wei-Tsai/ozexplore/issues/29). From **Notebook**, choose the trip and tap **Export trip for QGIS (.zip)**. Extract the entire folder and open `trip.qgs`. | Offline two-trip test checks observations, text bag IDs and original image bytes. After moving the extracted folder, GDAL read one observation, two string bag IDs and three linked photos. [Download the simulated ZIP](docs/acceptance/29/simulated-trip.zip) · [Repeatable browser test](web/scripts/field-photos.cjs). | Trial the handover in desktop QGIS with a field colleague, then pilot an attributed offline surface-geology layer around Cloncurry. |
+
+After the geology pilot, trial track recording with pause, resume and GPX export. Verify GPS continuity and battery use on physical phones before committing to background recording.

@@ -30,6 +30,7 @@ async function simulate() {
     await page.getByText("Download for offline use").tap();
     await page.getByText("Saved on this device").waitFor({timeout:70000});
     await page.context().setOffline(true);
+    await page.getByLabel("Commodity").selectOption("CU");
     await page.getByLabel("Search sites").fill("Ernest");
     await page.locator(".atlasHits button").first().waitFor();
     await shot("search");

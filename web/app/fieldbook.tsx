@@ -1,7 +1,7 @@
 "use client";
 
 import { ObservationPhotos } from "./observation-photos";
-import type { FeatureCollection, Point } from "geojson";
+import { sampleIds, observationPoints, tripHandover } from "./trip-handover";
 import { useEffect, useRef, useState } from "react";
 
 import TripPackCheck, { type PackCatalogue } from "./trip-pack-check";
@@ -18,12 +18,6 @@ import {
   type Trip,
 } from "./notebook-store";
 export type { Site } from "./notebook-store";
-
-function sampleIds(record: Observation) {
-  return [record.sample, ...Object.values(record.extraBags ?? {})].filter(
-    (id) => id.trim(),
-  );
-}
 
 type BookProps = {
   site: Site | null;
@@ -349,25 +343,7 @@ function TripNotebook({
           .index("byTrip")
           .getAll(active.id),
       );
-      const collection: FeatureCollection<Point> = {
-        type: "FeatureCollection",
-        features: records.map((record) => ({
-          type: "Feature",
-          id: record.id,
-          geometry: { type: "Point", coordinates: [record.lon, record.lat] },
-          properties: {
-            trip,
-            created: record.created,
-            method: record.method,
-            accuracyMetres: record.accuracyMetres,
-            fixTime: record.fixTime,
-            status: record.complete ? "recorded" : "draft",
-            sample: record.sample,
-            samples: sampleIds(record),
-            notes: record.notes,
-          },
-        })),
-      };
+      const collection = observationPoints(records,trip);
       const blob = new Blob([JSON.stringify(collection)], {
         type: "application/geo+json",
       });
@@ -516,6 +492,22 @@ function TripNotebook({
           >
             Export observations (.geojson)
           </button>
+          <button disabled={busy || !observations.length || failedFields.length > 0} onClick={async () => {
+            setBusy(true);
+            try {
+              const blob = await tripHandover(database,active);
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "ozexplore-trip-" + active.id + ".zip";
+              document.body.appendChild(link);
+              link.click();
+              link.remove();
+              setTimeout(() => URL.revokeObjectURL(url),60000);
+              setStatus("Trip ZIP download started.");
+            } catch { setStatus("Could not export this trip. Check storage and retry."); }
+            finally { setBusy(false); }
+          }}>Export trip for QGIS (.zip)</button>
           {observations
             .slice()
             .sort((a, b) => b.created.localeCompare(a.created))

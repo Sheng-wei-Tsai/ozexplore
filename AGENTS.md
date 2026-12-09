@@ -24,6 +24,7 @@ Local PostGIS: `docker compose up -d db`, or on Debian/Ubuntu `apt-get install -
 - **Measured numbers only.** Performance claims come from `cmd/bench` runs recorded in `docs/benchmarks.md` with date and machine.
 - **Schema** lives in `internal/store/schema.sql` (embedded, idempotent). Keep it re-runnable.
 - **Tests first where practical**; integration tests for any SQL change.
+- For every completed feature, update the development log at the bottom of README.md with what shipped on the branch, verification evidence and the next planned work. Distinguish branch completion from a merge or release.
 - Commits: small and descriptive, author "Henry Tsai <henry88002605@gmail.com>".
 
 ## Workflow (software factory)

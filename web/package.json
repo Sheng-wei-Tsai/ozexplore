@@ -10,6 +10,7 @@
     "postbuild": "node scripts/offline-shell.mjs"
   },
   "dependencies": {
+    "fflate": "0.8.2",
     "maplibre-gl": "6.21.0",
     "next": "16.5.0",
     "react": "19.3.1",
