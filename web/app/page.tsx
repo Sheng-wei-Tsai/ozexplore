@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-const MapView = dynamic(() => import("./map-view"), {
+const MapView = dynamic(() => import("./regional-atlas"), {
   ssr: false,
   loading: () => <p className="boot">loading the map</p>,
 });

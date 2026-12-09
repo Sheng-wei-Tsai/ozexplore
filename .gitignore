@@ -14,3 +14,5 @@ web/public/maplibre-gl-worker.mjs
 gha-creds-*.json
 
 web/tsconfig.tsbuildinfo
+web/public/atlas/
+web/public/atlas-sw.js

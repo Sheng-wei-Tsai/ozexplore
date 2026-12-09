@@ -25,3 +25,16 @@ Attribution text for the map footer is collected here as each source is added.
 Credit: © State of Queensland, Geological Survey of Queensland (GSQ), Queensland Mineral Occurrence Data (MINOCC), CC BY 4.0. The map links the source and licence. The [GSQ Open Data Portal](https://www.business.qld.gov.au/industries/mining-energy-water/resources/minerals-coal/online-services/gsq-open-data-portal) is the institutional contact route.
 
 The downloader requests WGS84 points, uses the published site number as the import key, and assigns QLD to this state layer. It combines the primary and additional commodity codes and removes the publisher's parenthesised occurrence-size qualifiers. Status is the source's recorded classification. It can describe historical workings or an occurrence and does not establish present operations. Only site attributes are imported.
+
+### Regional atlas sources checked 2026-12-06
+
+| Source and attribution | Licence | Import and adaptation |
+|---|---|---|
+| [State of Western Australia, MINEDEX](https://catalogue.data.wa.gov.au/dataset/minedex-dmirs-001) | CC BY 4.0 | Public records only. Site code, title, commodities, stage and WGS84 point. |
+| [State of Victoria, MINSITE](https://discover.data.vic.gov.au/dataset/mines-and-mineral-occurrence-sites) | CC BY 4.0 | Site ID, name, primary and secondary commodities and point. |
+| [State of NSW, Geological Survey, MetIndEx](https://data.nsw.gov.au/data/dataset/nsw-mineral-occurrences) | Creative Commons Attribution, as listed by Data.NSW | Occurrence ID, name, major/minor commodities and point. |
+| [State of Tasmania, Mineral Resources Tasmania, Mineral Occurrences](https://www.mrt.tas.gov.au/products/digital_data/data_downloads/mineral_occurrences_data) | [CC BY 3.0 Australia](https://www.mrt.tas.gov.au/products/digital_data) | Deposit ID, name, commodities, operating status and point. |
+| [State of Queensland, Mines Permits Current](https://www.data.qld.gov.au/dataset/queensland-mines-permits-current-web-map-service) | CC BY 4.0 | Mineral and coal exploration, development, claims and mining lease application and grant permit areas. Combine parts by permit ID. Exclude holders and access corridors. |
+| [Australian Bureau of Statistics, ASGS 2021 State and Territory boundaries](https://geo.abs.gov.au/arcgis/rest/services/ASGS2021/STE/MapServer/1) | CC BY 4.0 | Generalised and rounded for regional orientation. |
+
+The regional import excludes unnamed or unidentifiable sites and coordinates outside the regional bounding box. It collapses exact duplicates and excludes conflicting records sharing a source ID. Counts represent publisher records, including historical workings and occurrences. A saved region is a dated snapshot. Source operating status is not independently verified.
