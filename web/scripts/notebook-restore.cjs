@@ -69,7 +69,7 @@ async function simulate() {
       monday,
     );
     await page.goto(url);
-    await page.locator(".fieldbook summary").click();
+    await page.locator(".fieldbook > summary").click();
     await page.getByRole("heading", { name: monday }).waitFor();
     const source = await download(page);
     const record = source.data.records.find((r) => r.complete);
@@ -81,7 +81,7 @@ async function simulate() {
     assert.equal(source.data.stops.length, 1);
     const clean = await browser.newPage();
     await clean.goto(url);
-    await clean.locator(".fieldbook summary").click();
+    await clean.locator(".fieldbook > summary").click();
     const input = clean.getByLabel("Restore notebook backup");
     const upload = (contents) =>
       input.setInputFiles({
@@ -125,7 +125,7 @@ async function simulate() {
       .click();
     await page.getByRole("button", { name: "Reopen trip" }).waitFor();
     await page.reload();
-    await page.locator(".fieldbook summary").click();
+    await page.locator(".fieldbook > summary").click();
     await page.getByRole("button", { name: "Reopen trip" }).waitFor();
     await page.getByText("週五筆記", { exact: true }).waitFor();
     assert(

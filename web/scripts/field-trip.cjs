@@ -49,7 +49,7 @@ async function simulate() {
     await page.goto(url);
     await page.getByText("Download for offline use").click();
     await page.getByText("Saved on this device").waitFor({ timeout: 70000 });
-    await page.locator(".fieldbook summary").click();
+    await page.locator(".fieldbook > summary").click();
     await page.getByLabel("Trip name").fill(trip);
     await page.getByText("Create trip").click();
     const exportButton = page.getByRole("button", { name: "Export observations (.geojson)", exact: true });
@@ -88,7 +88,7 @@ async function simulate() {
     await page.mouse.up();
     await page.getByRole("button", { name: "Record at map centre", exact: true }).click();
     const coordText = await page
-      .locator(".fieldbook article small")
+      .locator(".fieldbook article > small")
       .innerText();
     const [lat, lon] = coordText.split("\n").at(-1).split(",").map(Number);
     assert(Number.isFinite(lat) && Number.isFinite(lon));
@@ -132,7 +132,7 @@ async function simulate() {
     await page.getByLabel("Search sites").fill(ids[2]);
     await page.locator(".atlasHits button").first().click();
     await page.getByRole("heading", { name: "FC4 PROSPECT" }).waitFor();
-    await page.locator(".fieldbook summary").click();
+    await page.locator(".fieldbook > summary").click();
     await page.getByRole("heading", { name: trip }).waitFor();
     assert.deepEqual(
       (await page.locator(".fieldbook li").allTextContents())
@@ -144,7 +144,7 @@ async function simulate() {
     assert.equal(await page.getByLabel("Sample bag 2").inputValue(), "008");
     assert.equal(await page.getByLabel("Field notes").inputValue(), notes);
     assert.equal(
-      await page.locator(".fieldbook article small").innerText(),
+      await page.locator(".fieldbook article > small").innerText(),
       coordText,
     );
     if (process.env.OUTPUT_DIR) {
@@ -171,7 +171,7 @@ async function simulate() {
     await page.getByText("Finish observation").click();
     await page.getByText("Changes saved on this device.").waitFor();
     await page.reload();
-    await page.locator(".fieldbook summary").click();
+    await page.locator(".fieldbook > summary").click();
     await page.getByText("Recorded observation").waitFor();
     assert.equal(
       await page.locator(".fieldbook article p").innerText(),
@@ -248,7 +248,7 @@ async function simulate() {
     await device.click();
     await page.getByText(/Accuracy 17 m/).waitFor();
     await page.reload();
-    await page.locator(".fieldbook summary").click();
+    await page.locator(".fieldbook > summary").click();
     const fixes = (await downloadObservations(page)).filter(f => f.properties.method === "device");
     assert.equal(fixes.length, 1);
     assert.deepEqual(fixes[0].geometry.coordinates, [139.7, -21.1]);

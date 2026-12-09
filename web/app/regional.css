@@ -249,7 +249,7 @@
   .atlasPanel button, .atlasPanel .check { min-height: 44px; }
   .atlasPanel small:empty { display: none; }
   .fieldbook { border: 0; margin: 0; padding: 0; }
-  .fieldbook summary { display: none; }
+  .fieldbook > summary { display: none; }
   .fieldbook button { margin: 2px 4px 2px 0; padding: 10px 14px; }
   .fieldbook h2 { font-size: 27px; }
   .fieldbook h3 { border-top: 1px solid #c7d5ca; padding-top: 16px; margin-top: 18px; }
@@ -275,3 +275,10 @@
   .fieldbook article h4 { font: 500 22px/1.2 var(--serif); margin: 0 0 6px; }
   .fieldbook .recordAction { width: 100%; margin: 3px 0; }
 }
+
+.observationPhotos { margin-top: 12px; border-top: 1px solid #c7d5ca; }
+.observationPhotos summary { padding: 12px 0; }
+.observationPhotos figure { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+.observationPhotos img { object-fit: cover; border-radius: 4px; }
+.observationPhotos figcaption { min-width: 0; }
+.observationPhotos button { display: block; overflow-wrap: anywhere; }

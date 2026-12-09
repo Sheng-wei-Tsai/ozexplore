@@ -1,5 +1,6 @@
 "use client";
 
+import { ObservationPhotos } from "./observation-photos";
 import type { FeatureCollection, Point } from "geojson";
 import { useEffect, useRef, useState } from "react";
 
@@ -591,6 +592,7 @@ function TripNotebook({
                     </button>
                   </>
                 )}
+                <ObservationPhotos db={database} tripId={active.id} record={r} editable={!active.archived && !r.complete}/>
               </article>
             ))}
         </>

@@ -526,7 +526,7 @@ export default function Atlas() {
           <button aria-label="Return to notebook" onClick={() => {
             setBookmark(null);
             openPhoneView("Notebook");
-            document.querySelector<HTMLElement>(".fieldbook summary")?.focus();
+            document.querySelector<HTMLElement>(".fieldbook > summary")?.focus();
           }}>×</button>
         </article>
       )}

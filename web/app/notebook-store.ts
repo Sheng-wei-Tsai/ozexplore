@@ -50,20 +50,37 @@ export function write(
 export type Trip = { id: string; title: string; archived: boolean };
 type Stop = Site & { tripId: string };
 type RecordRow = Observation & { tripId: string };
+export type Photo = {
+  id: string;
+  tripId: string;
+  observationId: string;
+  bag: string | null;
+  name: string;
+  thumbnail: string;
+};
+type Original = { id: string; tripId: string; image: string };
 type Notebook = {
+  photos?: Photo[];
+  originals?: Original[];
   trips: Trip[];
   stops: Stop[];
   records: RecordRow[];
   current: string;
 };
-const stores = ["trips", "stops", "records", "trip"];
+const stores = ["trips", "stops", "records", "trip", "photos", "originals"];
 
 export function openBook(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open("oz-fieldbook", 2);
+    const req = indexedDB.open("oz-fieldbook", 3);
     req.onupgradeneeded = (event) => {
       const db = req.result;
       const tx = req.transaction!;
+      db.createObjectStore("photos", { keyPath: ["tripId", "id"] }).createIndex(
+        "byObservation",
+        ["tripId", "observationId"],
+      );
+      db.createObjectStore("originals", { keyPath: ["tripId", "id"] });
+      if (event.oldVersion >= 2) return;
       if (!event.oldVersion) db.createObjectStore("trip");
       const trips = db.createObjectStore("trips", { keyPath: "id" });
       for (const name of ["stops", "records"]) {
@@ -120,16 +137,26 @@ async function digest(data: Notebook) {
 
 export async function backup(db: IDBDatabase) {
   const tx = db.transaction(stores);
-  const [trips, stops, records, current] = await Promise.all([
-    read<Trip[]>(tx.objectStore("trips").getAll()),
-    read<Stop[]>(tx.objectStore("stops").getAll()),
-    read<RecordRow[]>(tx.objectStore("records").getAll()),
-    read<string>(tx.objectStore("trip").get("current")),
-  ]);
-  const data = { trips, stops, records, current };
+  const [trips, stops, records, current, photos, originals] = await Promise.all(
+    [
+      read<Trip[]>(tx.objectStore("trips").getAll()),
+      read<Stop[]>(tx.objectStore("stops").getAll()),
+      read<RecordRow[]>(tx.objectStore("records").getAll()),
+      read<string>(tx.objectStore("trip").get("current")),
+      read<Photo[]>(tx.objectStore("photos").getAll()),
+      read<Original[]>(tx.objectStore("originals").getAll()),
+    ],
+  );
+  const data: Notebook = {
+    trips,
+    stops,
+    records,
+    current,
+    ...(photos.length ? { photos, originals } : {}),
+  };
   return JSON.stringify({
     format: "ozexplore-notebook",
-    version: 1,
+    version: photos.length ? 2 : 1,
     data,
     sha256: await digest(data),
   });
@@ -192,13 +219,87 @@ function validNotebook(data: Notebook) {
   );
 }
 
+const originalPattern =
+  /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+function validPhotos(data: Notebook) {
+  if (
+    !Array.isArray(data.photos) ||
+    !Array.isArray(data.originals) ||
+    data.photos.length !== data.originals.length
+  )
+    return false;
+  const key = (r: { tripId: string; id: string }) =>
+    JSON.stringify([r.tripId, r.id]);
+  const records = new Map(data.records.map((r) => [key(r), r]));
+  const originals = new Map(data.originals.map((o) => [key(o), o.image]));
+  return (
+    originals.size === data.photos.length &&
+    new Set(data.photos.map(key)).size === data.photos.length &&
+    data.photos.every((p) => {
+      const record = records.get(JSON.stringify([p.tripId, p.observationId]));
+      return (
+        record &&
+        typeof p.id === "string" &&
+        p.id.length > 0 &&
+        typeof p.name === "string" &&
+        (p.bag === null ||
+          p.bag === "sample" ||
+          (typeof p.bag === "string" &&
+            Object.hasOwn(record.extraBags ?? {}, p.bag))) &&
+        originalPattern.test(p.thumbnail) &&
+        originalPattern.test(originals.get(key(p)) ?? "")
+      );
+    })
+  );
+}
+
+export async function savePhoto(db: IDBDatabase, photo: Photo, image: string) {
+  const tx = db.transaction(
+    ["trips", "records", "photos", "originals"],
+    "readwrite",
+    { durability: "strict" },
+  );
+  const done = finished(tx);
+  const trip = tx.objectStore("trips").get(photo.tripId);
+  const record = tx
+    .objectStore("records")
+    .get([photo.tripId, photo.observationId]);
+  record.onsuccess = () => {
+    const row: Observation | undefined = record.result;
+    if (
+      !trip.result ||
+      trip.result.archived ||
+      !row ||
+      row.complete ||
+      (photo.bag !== null &&
+        !(
+          photo.bag === "sample" ? row.sample : row.extraBags?.[photo.bag]
+        )?.trim())
+    ) {
+      tx.abort();
+      return;
+    }
+    tx.objectStore("photos").add(photo);
+    tx.objectStore("originals").add({
+      id: photo.id,
+      tripId: photo.tripId,
+      image,
+    });
+  };
+  await done;
+}
+
 export async function restore(db: IDBDatabase, file: File) {
   const payload = JSON.parse(await file.text());
   const data: Notebook = payload.data;
   if (
     payload.format !== "ozexplore-notebook" ||
-    payload.version !== 1 ||
+    ![1, 2].includes(payload.version) ||
     !validNotebook(data) ||
+    !(payload.version === 1
+      ? data.photos === undefined && data.originals === undefined
+      : validPhotos(data)) ||
     payload.sha256 !== (await digest(data))
   ) {
     throw Error("Invalid or damaged notebook backup.");
@@ -210,13 +311,31 @@ export async function restore(db: IDBDatabase, file: File) {
     ["trips", data.trips],
     ["stops", data.stops],
     ["records", data.records],
+    ["photos", data.photos ?? []],
+    ["originals", data.originals ?? []],
   ] as const) {
     const table = tx.objectStore(name);
     for (const row of rows) {
       const key = "tripId" in row ? [row.tripId, row.id] : row.id;
       const check = table.getKey(key);
       check.onsuccess = () => {
-        if (check.result === undefined) table.add(row);
+        if (check.result !== undefined) return;
+        if ("observationId" in row) {
+          const parent = tx
+            .objectStore("records")
+            .get([row.tripId, row.observationId]);
+          parent.onsuccess = () => {
+            const r = parent.result;
+            if (
+              !r ||
+              (row.bag &&
+                row.bag !== "sample" &&
+                !Object.hasOwn(r.extraBags ?? {}, row.bag))
+            )
+              tx.abort();
+            else table.add(row);
+          };
+        } else table.add(row);
       };
     }
   }
