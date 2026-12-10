@@ -117,3 +117,8 @@ are not committed.
 ## Licence
 
 Code: MIT. Data: see each source's licence; attribution is shown in the app.
+
+## Development log
+
+- Added Queensland MINOCC site import, search and map attribution. The Gemini review workflow now passes repository settings to both review attempts.
+- Next, measure tile and search latency with the Queensland records loaded and record the dataset size, machine and results in `docs/benchmarks.md`.

@@ -25,6 +25,17 @@ jobs:
       id-token: 'write'
       issues: 'write'
       pull-requests: 'write'
+    env:
+      REVIEW_GCP_LOCATION: ${{ vars.GOOGLE_CLOUD_LOCATION }}
+      REVIEW_GCP_PROJECT_ID: ${{ vars.GOOGLE_CLOUD_PROJECT }}
+      REVIEW_GCP_SERVICE_ACCOUNT: ${{ vars.SERVICE_ACCOUNT_EMAIL }}
+      REVIEW_GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+      REVIEW_GEMINI_CLI_VERSION: ${{ vars.GEMINI_CLI_VERSION }}
+      REVIEW_GEMINI_DEBUG: ${{ fromJSON(vars.GEMINI_DEBUG || vars.ACTIONS_STEP_DEBUG || false) }}
+      REVIEW_GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+      REVIEW_USE_GEMINI_CODE_ASSIST: ${{ vars.GOOGLE_GENAI_USE_GCA }}
+      REVIEW_USE_VERTEX_AI: ${{ vars.GOOGLE_GENAI_USE_VERTEXAI }}
+      REVIEW_UPLOAD_ARTIFACTS: ${{ vars.UPLOAD_ARTIFACTS }}
     steps:
       - name: 'Mint identity token'
         id: 'mint_identity_token'
