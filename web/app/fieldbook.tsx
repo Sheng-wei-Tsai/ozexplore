@@ -1,7 +1,8 @@
 "use client";
 
 import { ObservationPhotos } from "./observation-photos";
-import { sampleIds, observationPoints, tripHandover } from "./trip-handover";
+import { sampleIds, observationPoints } from "./observation-points";
+import { exportTrip } from "./export-trip";
 import { useEffect, useRef, useState } from "react";
 
 import TripPackCheck, { type PackCatalogue } from "./trip-pack-check";
@@ -495,7 +496,7 @@ function TripNotebook({
           <button disabled={busy || !observations.length || failedFields.length > 0} onClick={async () => {
             setBusy(true);
             try {
-              const blob = await tripHandover(database,active);
+              const blob = await exportTrip(active);
               const url = URL.createObjectURL(blob);
               const link = document.createElement("a");
               link.href = url;

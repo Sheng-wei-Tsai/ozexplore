@@ -1,4 +1,4 @@
-import type { FeatureCollection, Point } from "geojson";
+import { observationPoints } from "./observation-points";
 import {
   read,
   type Observation,
@@ -6,37 +6,6 @@ import {
   type Photo,
 } from "./notebook-store";
 import { zipSync, strToU8, type Zippable } from "fflate";
-
-export function sampleIds(record: Observation) {
-  return [record.sample, ...Object.values(record.extraBags ?? {})].filter(
-    (id) => id.trim(),
-  );
-}
-
-export function observationPoints(
-  records: Observation[],
-  trip: string,
-): FeatureCollection<Point> {
-  return {
-    type: "FeatureCollection",
-    features: records.map((record) => ({
-      type: "Feature",
-      id: record.id,
-      geometry: { type: "Point", coordinates: [record.lon, record.lat] },
-      properties: {
-        trip,
-        created: record.created,
-        method: record.method,
-        accuracyMetres: record.accuracyMetres,
-        fixTime: record.fixTime,
-        status: record.complete ? "recorded" : "draft",
-        sample: record.sample,
-        samples: sampleIds(record),
-        notes: record.notes,
-      },
-    })),
-  };
-}
 
 function csv(rows: string[][]) {
   return (
@@ -89,10 +58,10 @@ export async function tripHandover(db: IDBDatabase, trip: Trip) {
     const header = image?.match(/^data:image\/(jpeg|png|webp);base64,/);
     if (!record || !image || !header) throw Error("Incomplete attachment");
     const photoPath = "photos/" + (index + 1) + "." + header[1];
-    files[photoPath] = Uint8Array.from(
-      atob(image.slice(header[0].length)),
-      (c) => c.charCodeAt(0),
-    );
+    const decoded = atob(image.slice(header[0].length));
+    const bytes = new Uint8Array(decoded.length);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = decoded.charCodeAt(i);
+    files[photoPath] = bytes;
     const label =
       photo.bag === "sample"
         ? record.sample

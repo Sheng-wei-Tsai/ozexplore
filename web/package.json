@@ -2,8 +2,8 @@
   "name": "ozexplore-web",
   "private": true,
   "scripts": {
-    "predev": "node scripts/copy-map-worker.mjs",
-    "prebuild": "node scripts/copy-map-worker.mjs",
+    "predev": "node scripts/prepare-workers.mjs",
+    "prebuild": "node scripts/prepare-workers.mjs",
     "dev": "next dev --hostname 0.0.0.0 --port 3000",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0 --port 3000",
@@ -20,6 +20,7 @@
     "@types/node": "22.19.1",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
+    "esbuild": "0.25.12",
     "typescript": "5.9.3"
   }
 }

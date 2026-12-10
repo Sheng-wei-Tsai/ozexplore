@@ -10,10 +10,12 @@ const paths = [
   "/atlas/index.json",
   "/atlas/australia.json",
   "/maplibre-gl-worker.mjs",
+  "/handover-worker.js",
   ...files,
 ];
 const version = createHash("sha256")
   .update(paths.join())
+  .update(await readFile("public/handover-worker.js"))
   .update(await readFile("public/atlas/index.json"))
   .digest("hex")
   .slice(0, 16);

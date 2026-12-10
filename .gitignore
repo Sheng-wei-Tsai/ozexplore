@@ -2,6 +2,7 @@
 web/node_modules/
 web/.next/
 web/public/maplibre-gl-worker.mjs
+web/public/handover-worker.js
 *.geojson
 !testdata/*.geojson
 *.pmtiles
