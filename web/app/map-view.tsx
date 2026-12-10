@@ -36,6 +36,8 @@ const STATES = [
   ["ACT", "ACT"],
 ] as const;
 
+const minoccCatalogue = "https://www.data.qld.gov.au/dataset/ds000004";
+
 function tileTemplate(commodity: string, state: string) {
   const params = new URLSearchParams();
   if (commodity) params.set("commodity", commodity);
@@ -91,6 +93,7 @@ export default function MapView() {
     map.on("load", () => {
       map.addSource("deposits", {
         type: "vector",
+        attribution: `Queensland sites © State of Queensland (<a href="${minoccCatalogue}">GSQ MINOCC</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)`,
         tiles: [tileTemplate(filters.current.commodity, filters.current.state)],
         minzoom: 0,
         maxzoom: 16,
@@ -230,14 +233,14 @@ export default function MapView() {
       <header className="bar">
         <h1 className="brand">
           OzExplore
-          <span>sample deposits, not the national catalogue</span>
+          <span>mines and mineral occurrences</span>
         </h1>
         <div className="search">
           <label htmlFor="q">name</label>
           <input
             id="q"
             value={query}
-            placeholder="copper, field, sample"
+            placeholder="search by site name"
             autoComplete="off"
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -313,6 +316,11 @@ export default function MapView() {
             </dd>
           </dl>
           {selected.id.startsWith("sample:") ? <p className="note">local sample record</p> : null}
+          {selected.id.startsWith("qld-minocc:") ? (
+            <p className="note">
+              <a href={minoccCatalogue}>GSQ MINOCC</a> · site {selected.id.slice("qld-minocc:".length)}
+            </p>
+          ) : null}
         </aside>
       ) : null}
     </div>

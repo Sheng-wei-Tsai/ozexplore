@@ -79,7 +79,19 @@ The map is in `web/`. It proxies tiles, search and deposit details to the API.
 cd web && npm install && npm run dev
 ```
 
-Open `http://localhost:3000`. The database currently holds the sample deposits only.
+Open `http://localhost:3000`. To add Queensland mines and mineral occurrences from
+the Geological Survey of Queensland, run these commands at the repository root
+using the same `DATABASE_URL` as the API:
+
+```bash
+python3 scripts/fetch_qld_minocc.py data/qld-minocc.geojson
+go run ./cmd/ingest -mapping mappings/qld-minocc.json -file data/qld-minocc.geojson
+```
+
+Restart the API after import to clear its in-memory tile cache. Search for
+`Ernest Henry` and select QLD and Cu to open the published site record.
+Re-importing updates matching site numbers. It leaves previously imported sites
+in place if they later disappear from the publisher's inventory.
 
 ## Tests
 
@@ -105,3 +117,8 @@ are not committed.
 ## Licence
 
 Code: MIT. Data: see each source's licence; attribution is shown in the app.
+
+## Development log
+
+- Added Queensland MINOCC site import, search and map attribution. The Gemini review workflow now passes repository settings to both review attempts.
+- Next, measure tile and search latency with the Queensland records loaded and record the dataset size, machine and results in `docs/benchmarks.md`.

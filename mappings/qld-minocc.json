@@ -1,0 +1,8 @@
+{
+  "source": "qld-minocc",
+  "id": "site_no",
+  "name": "occur_name",
+  "commodities": "commodities",
+  "state": "state",
+  "status": "mine_status"
+}
