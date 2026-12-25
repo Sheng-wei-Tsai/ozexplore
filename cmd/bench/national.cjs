@@ -469,10 +469,17 @@ async function benchmarkApiLatency({ apiBin, apiUrl, apiPort, databaseUrl, loade
   }
 }
 
-// --- 2. National Tile Coverage (Zooms 3, 4, 5, 6) ---
+function featureCount(props) {
+  if (props.count == null || props.count === "") return 1;
+  const n = Number(props.count);
+  assert(Number.isFinite(n) && n >= 1, `invalid cluster count ${props.count}`);
+  return n;
+}
+
+// --- 2. National Tile Coverage (Zooms 2, 3, 4, 5, 6) ---
 
 async function benchmarkCoverage({ apiBase, psqlBin, databaseUrl, db }) {
-  const zooms = [3, 4, 5, 6];
+  const zooms = [2, 3, 4, 5, 6];
   const byZoom = {};
 
   for (const z of zooms) {
@@ -480,12 +487,11 @@ async function benchmarkCoverage({ apiBase, psqlBin, databaseUrl, db }) {
     let tilesChecked = 0;
     let tilesNonEmpty = 0;
     let rawFeatures = 0;
+    let summedCount = 0;
     let totalBytes = 0;
     let maxBytes = 0;
     let maxFeaturesInTile = 0;
     const idTileCount = new Map();
-    const limitTiles = [];
-    const limitTileKeys = new Set();
 
     for (let x = range.minX; x <= range.maxX; x++) {
       for (let y = range.minY; y <= range.maxY; y++) {
@@ -503,20 +509,12 @@ async function benchmarkCoverage({ apiBase, psqlBin, databaseUrl, db }) {
         if (features.length > maxFeaturesInTile) maxFeaturesInTile = features.length;
 
         for (const f of features) {
-          assert(typeof f.id === "string" && f.id.length > 0, `missing id property in ${z}/${x}/${y}`);
-          idTileCount.set(f.id, (idTileCount.get(f.id) || 0) + 1);
-        }
-
-        if (features.length >= 20000) {
-          const dbInTile = countInTileEnvelope(psqlBin, databaseUrl, z, x, y);
-          limitTiles.push({
-            tile: `${z}/${x}/${y}`,
-            returnedFeatures: features.length,
-            dbFeaturesInEnvelope: dbInTile,
-            droppedInTile: Math.max(0, dbInTile - features.length),
-            bytes: r.bytes,
-          });
-          limitTileKeys.add(`${x}/${y}`);
+          const count = featureCount(f);
+          summedCount += count;
+          if (count === 1) {
+            assert(typeof f.id === "string" && f.id.length > 0, `singleton missing id in ${z}/${x}/${y}`);
+            idTileCount.set(f.id, (idTileCount.get(f.id) || 0) + 1);
+          }
         }
       }
     }
@@ -528,36 +526,12 @@ async function benchmarkCoverage({ apiBase, psqlBin, databaseUrl, db }) {
       if (!db.byId.has(id)) unexpectedExtraIds++;
     }
 
-    const byState = {};
-    for (const [st, count] of Object.entries(db.countByState)) {
-      byState[st] = { dbCount: count, decodedUnique: 0, dropped: 0, droppedPct: 0 };
-    }
-
-    let droppedTotal = 0;
-    let droppedInLimitTiles = 0;
-    let droppedOutsideGrid = 0;
-    let droppedOther = 0;
-
-    for (const [id, row] of db.byId.entries()) {
-      if (idTileCount.has(id)) {
-        byState[row.state].decodedUnique++;
-      } else {
-        droppedTotal++;
-        byState[row.state].dropped++;
-        const tc = lonLatToTile(row.lon, row.lat, z);
-        if (tc.x < range.minX || tc.x > range.maxX || tc.y < range.minY || tc.y > range.maxY) {
-          droppedOutsideGrid++;
-        } else if (limitTileKeys.has(`${tc.x}/${tc.y}`)) {
-          droppedInLimitTiles++;
-        } else {
-          droppedOther++;
-        }
-      }
-    }
-
-    for (const st of Object.keys(byState)) {
-      byState[st].droppedPct = round2((byState[st].dropped / byState[st].dbCount) * 100);
-    }
+    const droppedTotal = db.total - summedCount;
+    assert.equal(
+      droppedTotal,
+      0,
+      `z=${z}: cluster counts sum to ${summedCount}, want ${db.total} (0 sites missing)`,
+    );
 
     byZoom[z] = {
       grid: range,
@@ -567,18 +541,13 @@ async function benchmarkCoverage({ apiBase, psqlBin, databaseUrl, db }) {
       maxTileBytes: maxBytes,
       maxFeaturesInTile,
       rawFeatures,
-      uniqueDecodedIds: idTileCount.size,
-      duplicateFeatureOccurrences: rawFeatures - idTileCount.size,
+      summedCount,
+      uniqueSingletonIds: idTileCount.size,
       idsRepeatedAcrossTiles,
       unexpectedExtraIds,
       dbTotal: db.total,
       droppedTotal,
       droppedPct: round2((droppedTotal / db.total) * 100),
-      droppedInLimitTiles,
-      droppedOutsideGrid,
-      droppedOther,
-      limitTiles,
-      byState,
     };
   }
   return byZoom;
@@ -680,7 +649,7 @@ async function benchmarkMapLoad({ webUrl, mapRuns, playwrightModule, chromiumPat
           if (!map.getLayer("deposits")) return null;
           if (!map.isSourceLoaded("deposits")) return null;
           if (!map.loaded() || map.isMoving()) return null;
-          const rendered = map.queryRenderedFeatures({ layers: ["deposits"] });
+          const rendered = map.queryRenderedFeatures({ layers: ["deposits", "deposit-clusters"] });
           if (rendered.length === 0) return null;
           return {
             zoom: Math.round(map.getZoom() * 1000) / 1000,
@@ -852,21 +821,11 @@ function printHumanSummary(report) {
   console.log("\n--- 2. National Tile Coverage (Australia bounds 112..-44..154..-10) ---");
   for (const [z, c] of Object.entries(report.coverage)) {
     console.log(
-      `z=${z}: tiles=${c.tilesNonEmpty}/${c.tilesChecked} rawFeatures=${c.rawFeatures} uniqueIds=${c.uniqueDecodedIds}/${c.dbTotal} ` +
-        `bufferDupes=${c.duplicateFeatureOccurrences} (multiTileIds=${c.idsRepeatedAcrossTiles}) ` +
-        `dropped=${c.droppedTotal} (${c.droppedPct}%, in20kLimitTiles=${c.droppedInLimitTiles}, outsideGrid=${c.droppedOutsideGrid}, other=${c.droppedOther}) ` +
+      `z=${z}: tiles=${c.tilesNonEmpty}/${c.tilesChecked} rawFeatures=${c.rawFeatures} summedCount=${c.summedCount}/${c.dbTotal} ` +
+        `singletonIds=${c.uniqueSingletonIds} (multiTileIds=${c.idsRepeatedAcrossTiles}) ` +
+        `dropped=${c.droppedTotal} (${c.droppedPct}%) ` +
         `totalBytes=${c.totalBytes} maxTileBytes=${c.maxTileBytes}`,
     );
-    for (const lt of c.limitTiles) {
-      console.log(
-        `  LIMIT 20000 hit: tile=${lt.tile} returned=${lt.returnedFeatures} dbInEnvelope=${lt.dbFeaturesInEnvelope} dropped=${lt.droppedInTile} bytes=${lt.bytes}`,
-      );
-    }
-    const stateStr = Object.entries(c.byState)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([st, v]) => `${st}: ${v.decodedUnique}/${v.dbCount} (dropped ${v.dropped}, ${v.droppedPct}%)`)
-      .join(" | ");
-    console.log(`  byState: ${stateStr}`);
   }
 
   if (report.mapLoad) {
