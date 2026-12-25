@@ -305,7 +305,7 @@ export async function restore(db: IDBDatabase, file: File) {
     throw Error("Invalid or damaged notebook backup.");
   }
   // Existing records win. Each existence check and insert shares one transaction.
-  const tx = db.transaction(stores, "readwrite");
+  const tx = db.transaction(stores, "readwrite", { durability: "strict" });
   const done = finished(tx);
   for (const [name, rows] of [
     ["trips", data.trips],
