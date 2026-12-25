@@ -2,6 +2,8 @@
 package api
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -35,8 +37,10 @@ type Server struct {
 }
 
 type cachedTile struct {
-	body []byte
-	etag string
+	body     []byte
+	gzip     []byte
+	etag     string
+	gzipETag string
 }
 
 // New builds the handler. allowedOrigins is the CORS allowlist for the web app.
@@ -115,12 +119,34 @@ func (s *Server) tile(w http.ResponseWriter, r *http.Request) {
 		}
 		sum := sha256.Sum256(body)
 		t = cachedTile{body: body, etag: `"` + hex.EncodeToString(sum[:8]) + `"`}
+		if len(body) > 0 {
+			gz, err := gzipBytes(body)
+			if err != nil {
+				s.log.Error("tile gzip failed", "key", key, "err", err)
+				writeErr(w, http.StatusInternalServerError, "tile encode failed")
+				return
+			}
+			gzSum := sha256.Sum256(gz)
+			t.gzip = gz
+			t.gzipETag = `"` + hex.EncodeToString(gzSum[:8]) + `"`
+		}
 		s.cache.Add(key, t)
 	}
 
-	w.Header().Set("ETag", t.etag)
+	w.Header().Add("Vary", "Accept-Encoding")
 	w.Header().Set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400")
-	if r.Header.Get("If-None-Match") == t.etag {
+
+	useGzip := len(t.body) > 0 && acceptsGzip(r.Header.Get("Accept-Encoding"))
+
+	etag := t.etag
+	payload := t.body
+	if useGzip {
+		etag = t.gzipETag
+		payload = t.gzip
+		w.Header().Set("Content-Encoding", "gzip")
+	}
+	w.Header().Set("ETag", etag)
+	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
@@ -129,8 +155,69 @@ func (s *Server) tile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/vnd.mapbox-vector-tile")
-	w.Header().Set("Content-Length", strconv.Itoa(len(t.body)))
-	_, _ = w.Write(t.body)
+	w.Header().Set("Content-Length", strconv.Itoa(len(payload)))
+	_, _ = w.Write(payload)
+}
+
+func gzipBytes(body []byte) ([]byte, error) {
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	if _, err := zw.Write(body); err != nil {
+		_ = zw.Close()
+		return nil, err
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// acceptsGzip reports whether the client wants a gzip representation.
+// gzip;q=0 refuses compression even when * is accepted.
+func acceptsGzip(header string) bool {
+	if strings.TrimSpace(header) == "" {
+		return false
+	}
+	gzipQ, starQ := -1.0, -1.0
+	for _, part := range strings.Split(header, ",") {
+		name, q := parseEncoding(part)
+		switch name {
+		case "gzip":
+			gzipQ = q
+		case "*":
+			starQ = q
+		}
+	}
+	if gzipQ >= 0 {
+		return gzipQ > 0
+	}
+	return starQ > 0
+}
+
+func parseEncoding(part string) (string, float64) {
+	part = strings.TrimSpace(part)
+	if part == "" {
+		return "", 0
+	}
+	name, rest, _ := strings.Cut(part, ";")
+	name = strings.ToLower(strings.TrimSpace(name))
+	q := 1.0
+	for _, param := range strings.Split(rest, ";") {
+		param = strings.TrimSpace(param)
+		if param == "" {
+			continue
+		}
+		k, v, ok := strings.Cut(param, "=")
+		if !ok || !strings.EqualFold(strings.TrimSpace(k), "q") {
+			continue
+		}
+		parsed, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		if err != nil {
+			return name, 0
+		}
+		q = parsed
+	}
+	return name, q
 }
 
 func (s *Server) search(w http.ResponseWriter, r *http.Request) {
