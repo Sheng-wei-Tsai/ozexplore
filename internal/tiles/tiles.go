@@ -10,9 +10,12 @@ import (
 
 // Zoom limits per layer. Tenement polygons below MinTenementZoom would put
 // tens of thousands of shapes into one tile; the client shows deposits only.
+// Deposit tiles at or below MaxDepositClusterZoom are 8×8 grid clusters.
 const (
-	MaxZoom         = 16
-	MinTenementZoom = 6
+	MaxZoom               = 16
+	MinTenementZoom       = 6
+	MaxDepositClusterZoom = 6
+	DepositClusterGrid    = 8
 )
 
 var ErrBadTile = errors.New("tile coordinates out of range")

@@ -80,6 +80,56 @@ WHERE 'AU' = ANY (commodities) AND state = 'WA' AND lower(status) LIKE '%operati
 	}
 }
 
+func TestDepositClusterSingletonKeepsSiteProperties(t *testing.T) {
+	s := openTest(t)
+	seed(t, s)
+	ctx := context.Background()
+	c := tileFor(t, s, 5, 139.49, -20.73)
+	body, err := s.Tile(ctx, "deposits", c, tiles.Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	feats, err := decodeDepositFeatures(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, f := range feats {
+		if f["id"] == "test:2" {
+			found = true
+			if f["name"] != "Mount Isa Example" {
+				t.Fatalf("singleton name = %v", f["name"])
+			}
+			if featureCount(f) != 1 {
+				t.Fatalf("singleton count = %v", f["count"])
+			}
+			if f["state"] != "QLD" {
+				t.Fatalf("singleton state = %v", f["state"])
+			}
+		}
+		if featureCount(f) > 1 {
+			if _, ok := f["id"]; ok {
+				t.Fatalf("multi-site cluster should not keep a site id: %+v", f)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("Mount Isa singleton missing from cluster tile: %+v", feats)
+	}
+
+	high, err := s.Tile(ctx, "deposits", tileFor(t, s, 7, 139.49, -20.73), tiles.Filter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	highFeats, err := decodeDepositFeatures(high)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(highFeats) == 0 || highFeats[0]["id"] != "test:2" {
+		t.Fatalf("z=7 should still emit the raw site, got %+v", highFeats)
+	}
+}
+
 func seedClusterFixture(t *testing.T, s *Store) {
 	t.Helper()
 	ctx := context.Background()
