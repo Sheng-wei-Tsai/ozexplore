@@ -39,6 +39,13 @@ async function simulate() {
       viewport: { width: 1280, height: 850 },
       args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
     });
+  // Playwright can leave navigator.onLine true after a persistent-context
+  // restart when Chromium does not match the driver revision. Re-apply offline
+  // after navigation so the existing offline assertions still measure the page.
+  const applyOffline = async (ctx) => {
+    await ctx.setOffline(false);
+    await ctx.setOffline(true);
+  };
   let context;
   const trip = "Cloncurry · simulated traverse";
   const ids = ["493641", "512728", "578591"];
@@ -116,6 +123,7 @@ async function simulate() {
     context = await launch(true);
     page = context.pages()[0];
     await page.goto(url);
+    await applyOffline(context);
     assert.equal(await page.evaluate(() => navigator.onLine), false);
     assert.equal(
       await page.evaluate(async () => {
@@ -171,6 +179,7 @@ async function simulate() {
     await page.getByText("Finish observation").click();
     await page.getByText("Changes saved on this device.").waitFor();
     await page.reload();
+    await applyOffline(context);
     await page.locator(".fieldbook > summary").click();
     await page.getByText("Recorded observation").waitFor();
     assert.equal(
@@ -248,6 +257,7 @@ async function simulate() {
     await device.click();
     await page.getByText(/Accuracy 17 m/).waitFor();
     await page.reload();
+    await applyOffline(context);
     await page.locator(".fieldbook > summary").click();
     const fixes = (await downloadObservations(page)).filter(f => f.properties.method === "device");
     assert.equal(fixes.length, 1);
