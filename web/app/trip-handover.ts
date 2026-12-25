@@ -108,7 +108,7 @@ Open samples.csv with the OGR provider alongside samples.csvt to retain leading 
 Keep the files together when moving the folder. All coordinates are WGS84 longitude, latitude.
 ${records.length} observations · ${samples.length - 1} sample bags · ${photos.length} original photos
 `);
-  return new Blob([new Uint8Array(zipSync(files, { level: 0 }))], {
+  return new Blob([zipSync(files, { level: 0 }) as Uint8Array<ArrayBuffer>], {
     type: "application/zip",
   });
 }
