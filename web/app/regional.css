@@ -238,8 +238,9 @@
   }
   .atlas:not([data-view="Map"]) .phoneMapStatus { display: none; }
   .siteCard {
-    grid-area: 2 / 1; left: 10px; right: 10px; bottom: 34px; z-index: 2;
-    padding: 14px 46px 12px 16px; max-height: 48%; overflow: auto;
+    position: relative; grid-area: 2 / 1; align-self: end;
+    left: auto; bottom: auto; margin: 0 10px 84px; z-index: 2;
+    padding: 14px 46px 12px 16px; max-height: 44%; overflow: auto;
   }
   .siteCard button, .maplibregl-ctrl-group button { min-height: 44px; min-width: 44px; }
   .siteCard button { top: 1px; right: 2px; }

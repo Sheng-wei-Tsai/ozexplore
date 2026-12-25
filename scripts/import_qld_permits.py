@@ -29,6 +29,9 @@ INSERT INTO tenements (id,source,state,label,kind,status,geom,geom_3857)
 SELECT 'QLD:'||id,'qld-current','QLD',label,kind,status,g,ST_Transform(g,3857) FROM prepared
 ON CONFLICT (id) DO UPDATE SET label=excluded.label,kind=excluded.kind,status=excluded.status,
     geom=excluded.geom,geom_3857=excluded.geom_3857,updated_at=now();
+DELETE FROM tenements
+WHERE source = 'qld-current'
+  AND NOT EXISTS (SELECT 1 FROM prepared WHERE 'QLD:' || prepared.id = tenements.id);
 COMMIT;
 """)
     script.seek(0)

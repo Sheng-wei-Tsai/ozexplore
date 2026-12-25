@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
     args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
   try {
     const page = await browser.newPage({viewport:{width:390,height:844}});
-    await page.goto(process.env.ATLAS_URL);
+    await page.goto(process.env.ATLAS_URL || "http://localhost:3000");
     page.setDefaultTimeout(30000);
     const tab = name => page.getByRole("navigation").getByRole("button",{name,exact:true}).click();
     await tab("Search");
