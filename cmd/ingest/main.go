@@ -9,7 +9,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -34,13 +33,14 @@ func main() {
 }
 
 func run(mappingPath, file string, batch int) error {
-	raw, err := os.ReadFile(mappingPath)
+	mf, err := os.Open(mappingPath)
 	if err != nil {
 		return err
 	}
-	var m ingest.Mapping
-	if err := json.Unmarshal(raw, &m); err != nil {
-		return fmt.Errorf("mapping: %w", err)
+	defer mf.Close()
+	m, err := ingest.LoadMapping(mf)
+	if err != nil {
+		return err
 	}
 	f, err := os.Open(file)
 	if err != nil {

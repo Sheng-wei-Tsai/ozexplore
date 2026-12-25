@@ -158,3 +158,11 @@ Entries describe work on the linked feature branches. Check the linked pull requ
 | 2026-12-10 · [Responsive offline trip ZIP export (#31)](https://github.com/Sheng-wei-Tsai/ozexplore/issues/31). A dedicated offline worker reads the selected trip and packages the original photos. | On the M3 Pro phone-size Chromium benchmark, median click-to-download time for 12 MiB fell from 488 ms to 133 ms. [Method, all runs and map timings](docs/benchmarks.md#photo-trip-export-and-map-search--2026-12-10) | Measure cold export and peak memory on physical iOS and Android phones. |
 
 After the geology pilot, trial track recording with pause, resume and GPX export. Verify GPS continuity and battery use on physical phones before committing to background recording.
+
+### 2026-12-14 · Strict import mappings (local branch `orca/strict-mapping`)
+
+The import command rejects unknown keys, trailing JSON, missing required fields and invalid source identifiers before opening the data file. All six checked-in mappings loaded successfully. Formatting, `go vet ./...` and `go test -race -count=1 ./...` passed locally without PostGIS. Next, verify a sample import against a disposable PostGIS instance before release.
+
+`cmd/ingest` `TestRun` loads two synthetic deposits (batch size 1) into a private schema, repeats the import, and checks mapped fields and geometry. The isolated URL sets `search_path` to that schema plus `public` as a startup parameter. `TestDatabaseURLWithSchemaSearchPath` checks `pgx.ParseConfig` runtime parameters without a database. A misspelled field and an invalid source fail before any write. `TestRun` skips when `TEST_DATABASE_URL` is unset.
+
+Round 2 verification on 2026-12-14 passed with PostGIS 3.4.3 in a disposable database. Both imports loaded two rows and skipped zero. The final count stayed at two. The race-enabled suite passed with serialized packages. Next, keep the integration run in CI isolated from shared databases. This is local branch work only.
