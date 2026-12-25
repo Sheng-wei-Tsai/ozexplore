@@ -22,6 +22,12 @@ async function cacheState(page) {
   });
 }
 
+async function openNotebook(page) {
+  const book = page.locator(".fieldbook");
+  if (!(await book.evaluate((el) => el.open)))
+    await page.locator(".fieldbook > summary").click();
+}
+
 async function notebookTitle(page) {
   return page.evaluate(
     () =>
@@ -57,7 +63,7 @@ async function simulate() {
     await page.goto(url);
     await page.getByText("Download for offline use").click();
     await page.getByText("Saved on this device").waitFor({ timeout: 70000 });
-    await page.locator(".fieldbook > summary").click();
+    await openNotebook(page);
     await page.getByLabel("Trip name").fill("Cache cleanup trip");
     await page.getByText("Create trip").click();
     await page.getByRole("heading", { name: "Cache cleanup trip" }).waitFor();
@@ -83,18 +89,33 @@ async function simulate() {
     await writeFile(workerPath, updatedWorker);
     await page.evaluate(async () => {
       const registration = await navigator.serviceWorker.ready;
-      const changed = new Promise((resolve, reject) => {
+      const activated = new Promise((resolve, reject) => {
         const timer = setTimeout(
           () => reject(Error("service worker update timed out")),
           30000,
         );
-        navigator.serviceWorker.addEventListener("controllerchange", () => {
-          clearTimeout(timer);
-          resolve();
-        });
+        const watch = (worker) => {
+          if (!worker) return;
+          const done = () => {
+            if (worker.state === "activated") {
+              clearTimeout(timer);
+              resolve();
+            } else if (worker.state === "redundant") {
+              clearTimeout(timer);
+              reject(Error("updated service worker became redundant"));
+            }
+          };
+          worker.addEventListener("statechange", done);
+          done();
+        };
+        if (registration.installing) watch(registration.installing);
+        else
+          registration.addEventListener("updatefound", () =>
+            watch(registration.installing),
+          );
       });
       await registration.update();
-      await changed;
+      await activated;
     });
 
     const after = await cacheState(page);
@@ -121,11 +142,11 @@ async function simulate() {
     await page.getByLabel("Search sites").fill("493641");
     await page.locator(".atlasHits button").first().click();
     await page.getByRole("heading", { name: "ERNEST HENRY" }).waitFor();
-    await page.locator(".fieldbook > summary").click();
+    await openNotebook(page);
     await page.getByRole("heading", { name: "Cache cleanup trip" }).waitFor();
     await page.reload();
     await page.getByText("Saved on this device").waitFor();
-    await page.locator(".fieldbook > summary").click();
+    await openNotebook(page);
     await page.getByRole("heading", { name: "Cache cleanup trip" }).waitFor();
     console.log(
       "PASS old shell caches removed, region packs and notebook kept, open tab works offline after update",
