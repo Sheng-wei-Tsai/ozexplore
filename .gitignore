@@ -2,6 +2,7 @@
 web/node_modules/
 web/.next/
 web/public/maplibre-gl-worker.mjs
+web/public/handover-worker.js
 *.geojson
 !testdata/*.geojson
 *.pmtiles
@@ -14,3 +15,5 @@ web/public/maplibre-gl-worker.mjs
 gha-creds-*.json
 
 web/tsconfig.tsbuildinfo
+web/public/atlas/
+web/public/atlas-sw.js
