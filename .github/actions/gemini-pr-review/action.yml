@@ -32,18 +32,18 @@ runs:
         GITHUB_TOKEN: ${{ inputs.github_token }}
         GEMINI_API_KEY: ${{ inputs.gemini_api_key }}
       with:
-        gcp_location: ${{ vars.GOOGLE_CLOUD_LOCATION }}
-        gcp_project_id: ${{ vars.GOOGLE_CLOUD_PROJECT }}
-        gcp_service_account: ${{ vars.SERVICE_ACCOUNT_EMAIL }}
-        gcp_workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+        gcp_location: ${{ env.REVIEW_GCP_LOCATION }}
+        gcp_project_id: ${{ env.REVIEW_GCP_PROJECT_ID }}
+        gcp_service_account: ${{ env.REVIEW_GCP_SERVICE_ACCOUNT }}
+        gcp_workload_identity_provider: ${{ env.REVIEW_GCP_WORKLOAD_IDENTITY_PROVIDER }}
         gemini_api_key: ${{ inputs.gemini_api_key }}
-        gemini_cli_version: ${{ vars.GEMINI_CLI_VERSION }}
-        gemini_debug: ${{ fromJSON(vars.GEMINI_DEBUG || vars.ACTIONS_STEP_DEBUG || false) }}
-        gemini_model: ${{ vars.GEMINI_MODEL || 'gemini-3.5-flash-lite' }}
+        gemini_cli_version: ${{ env.REVIEW_GEMINI_CLI_VERSION }}
+        gemini_debug: ${{ env.REVIEW_GEMINI_DEBUG }}
+        gemini_model: ${{ env.REVIEW_GEMINI_MODEL }}
         google_api_key: ${{ inputs.google_api_key }}
-        use_gemini_code_assist: ${{ vars.GOOGLE_GENAI_USE_GCA }}
-        use_vertex_ai: ${{ vars.GOOGLE_GENAI_USE_VERTEXAI }}
-        upload_artifacts: ${{ vars.UPLOAD_ARTIFACTS }}
+        use_gemini_code_assist: ${{ env.REVIEW_USE_GEMINI_CODE_ASSIST }}
+        use_vertex_ai: ${{ env.REVIEW_USE_VERTEX_AI }}
+        upload_artifacts: ${{ env.REVIEW_UPLOAD_ARTIFACTS }}
         workflow_name: gemini-review
         github_pr_number: ${{ github.event.pull_request.number || github.event.issue.number }}
         settings: |-
