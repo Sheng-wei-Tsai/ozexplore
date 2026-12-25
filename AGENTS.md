@@ -24,6 +24,7 @@ Local PostGIS: `docker compose up -d db`, or on Debian/Ubuntu `apt-get install -
 - **Measured numbers only.** Performance claims come from `cmd/bench` runs recorded in `docs/benchmarks.md` with date and machine.
 - **Schema** lives in `internal/store/schema.sql` (embedded, idempotent). Keep it re-runnable.
 - **Tests first where practical**; integration tests for any SQL change.
+- Don't run `Migrate` in a temporary schema of the shared test database → give the test its own database → because extensions belong to the whole database, and `go test ./...` runs packages at the same time.
 - For every completed feature, update the development log at the bottom of README.md with what shipped on the branch, verification evidence and the next planned work. Distinguish branch completion from a merge or release.
 - Commits: small and descriptive, author "Henry Tsai <henry88002605@gmail.com>".
 
