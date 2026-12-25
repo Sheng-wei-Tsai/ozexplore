@@ -93,7 +93,7 @@ export default function MapView() {
     map.on("load", () => {
       map.addSource("deposits", {
         type: "vector",
-        attribution: `Queensland sites © State of Queensland (<a href="${minoccCatalogue}">GSQ MINOCC</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)`,
+        attribution: `Queensland sites © State of Queensland (<a href="${minoccCatalogue}">GSQ MINOCC</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · WA MINEDEX · Victoria MINSITE (CC BY 4.0) · <a href="https://data.nsw.gov.au/data/dataset/nsw-mineral-occurrences">NSW MetIndEx (CC BY)</a> · <a href="https://www.mrt.tas.gov.au/products/digital_data">MRT © State of Tasmania (CC BY 3.0 AU)</a>`,
         tiles: [tileTemplate(filters.current.commodity, filters.current.state)],
         minzoom: 0,
         maxzoom: 16,
