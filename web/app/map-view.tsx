@@ -37,6 +37,14 @@ const STATES = [
 ] as const;
 
 const minoccCatalogue = "https://www.data.qld.gov.au/dataset/ds000004";
+const firstPointZoom = 7;
+
+const clusterFilter = [">", ["to-number", ["get", "count"]], 1] as maplibregl.FilterSpecification;
+const siteFilter = [
+  "any",
+  ["!", ["has", "count"]],
+  ["<=", ["to-number", ["get", "count"]], 1],
+] as maplibregl.FilterSpecification;
 
 function tileTemplate(commodity: string, state: string) {
   const params = new URLSearchParams();
@@ -99,10 +107,48 @@ export default function MapView() {
         maxzoom: 16,
       });
       map.addLayer({
+        id: "deposit-clusters",
+        type: "circle",
+        source: "deposits",
+        "source-layer": "deposits",
+        filter: clusterFilter,
+        paint: {
+          "circle-radius": [
+            "interpolate",
+            ["linear"],
+            ["to-number", ["get", "count"]],
+            2, 16,
+            40, 20,
+            400, 26,
+            4000, 34,
+            40000, 42,
+          ],
+          "circle-color": "#8c3b22",
+          "circle-stroke-width": 1.5,
+          "circle-stroke-color": "#f4efe4",
+          "circle-opacity": 0.95,
+        },
+      });
+      map.addLayer({
+        id: "deposit-cluster-count",
+        type: "symbol",
+        source: "deposits",
+        "source-layer": "deposits",
+        filter: clusterFilter,
+        layout: {
+          "text-field": ["to-string", ["get", "count"]],
+          "text-font": ["Noto Sans Bold"],
+          "text-size": 12,
+          "text-allow-overlap": true,
+        },
+        paint: { "text-color": "#f4efe4" },
+      });
+      map.addLayer({
         id: "deposits",
         type: "circle",
         source: "deposits",
         "source-layer": "deposits",
+        filter: siteFilter,
         paint: {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 4, 8, 8, 12, 11],
           "circle-color": "#8c3b22",
@@ -128,17 +174,37 @@ export default function MapView() {
       });
     });
 
-    map.on("mouseenter", "deposits", () => {
+    const setPointer = () => {
       map.getCanvas().style.cursor = "pointer";
-    });
-    map.on("mouseleave", "deposits", () => {
+    };
+    const clearPointer = () => {
       map.getCanvas().style.cursor = "";
       popup.remove();
-    });
+    };
+    map.on("mouseenter", "deposits", setPointer);
+    map.on("mouseenter", "deposit-clusters", setPointer);
+    map.on("mouseleave", "deposits", clearPointer);
+    map.on("mouseleave", "deposit-clusters", clearPointer);
     map.on("mousemove", "deposits", (event) => {
       const name = event.features?.[0]?.properties?.name;
       if (!name) return;
       popup.setLngLat(event.lngLat).setText(String(name)).addTo(map);
+    });
+    map.on("mousemove", "deposit-clusters", (event) => {
+      const count = event.features?.[0]?.properties?.count;
+      if (count == null) return;
+      popup.setLngLat(event.lngLat).setText(`${count} sites`).addTo(map);
+    });
+    map.on("click", "deposit-clusters", (event) => {
+      const feature = event.features?.[0];
+      if (!feature || feature.geometry.type !== "Point") return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const camera = {
+        center: feature.geometry.coordinates as [number, number],
+        zoom: Math.min((map.getZoom() ?? 2) + 2, 16),
+      };
+      if (reduce) map.jumpTo(camera);
+      else map.flyTo({ ...camera, essential: true });
     });
     map.on("click", "deposits", (event) => {
       const id = event.features?.[0]?.properties?.id;
@@ -212,7 +278,7 @@ export default function MapView() {
         properties: {},
       });
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const camera = { center: [deposit.lon, deposit.lat] as [number, number], zoom: Math.max(map?.getZoom() ?? 4, 6) };
+      const camera = { center: [deposit.lon, deposit.lat] as [number, number], zoom: Math.max(map?.getZoom() ?? 4, firstPointZoom) };
       if (reduce) map?.jumpTo(camera);
       else map?.flyTo({ ...camera, essential: true });
     } catch {

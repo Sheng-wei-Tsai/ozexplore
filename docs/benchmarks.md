@@ -190,3 +190,57 @@ Because `map-view.tsx` fits `[[112, -44], [154, -10]]` with 40 px padding on a 3
    - Aggregating points in PostGIS into tile-grid clusters (e.g. `ST_SnapToGrid` cell centroids with `count` + dominant commodity/state breakdown) for `z < 6` (or `z < 7`, since `6/53/37` already holds 17,790 WA sites with little headroom before SA/NT arrive) solves both correctness and payload size at once while keeping individual clickable sites at `z >= 6`/`7`.
 2. **Add gzip/brotli compression on MVT responses** (or serve behind a compressing proxy) — uncompressed 1.25–1.45 MB tiles are unnecessarily large on mobile connections even at `z=6` (max tile `1,284,901 B`).
 3. **Keep the existing `/search` SQL and `pg_trgm` GIN index for #16, and run `VACUUM ANALYZE deposits` after bulk ingests** (or disable `fastupdate` on `deposits_name_trgm`). Once vacuumed, 120,794-row search is already fast (p50 11.42 ms common, 3.21 ms rare, 0.69 ms no-match), whereas an unflushed GIN pending list spiked common search p50 to 180.44 ms right after ingest.
+
+## National cluster tiles, gzip and coverage · 2026-12-25
+
+Measured on branch `orca/national-clusters` (issue #16) after replacing deposit tiles at zoom 0–6 with 8×8 PostGIS clusters, caching gzip tile bodies, and running `VACUUM (ANALYZE) deposits` after ingest.
+
+### Environment
+
+- **Host:** Apple M3 Pro, 36 GiB RAM, macOS 27.2.1 (Build 26B131, `arm64`).
+- **Database:** Native `linux/arm64` (`uname -m` = `aarch64`) `postgres:16-bookworm` container (`ozx-16`) in Docker Desktop's VM (Docker Engine 27.5.1), bound to `127.0.0.1:55434`, with `postgresql-16-postgis-3` installed inside the container.
+  - PostgreSQL: `PostgreSQL 16.16 (Debian 16.16-1.pgdg12+1) on aarch64-unknown-linux-gnu, 64-bit`.
+  - PostGIS: `3.7.1 a70c552`.
+- **Builds:** Go `go1.26.12 darwin/arm64`, Node.js `v22.24.0`, Next.js `16.5.0`, Playwright `1.59.1`, Chromium 1217 with SwiftShader.
+- **Dataset:** the same five state snapshots as the #33 run, 120,794 deposits, 0 skipped. Ingest printed `VACUUM (ANALYZE) deposits` with no warning.
+
+`cmd/bench/national.cjs` now sums each feature's `count` (missing count still counts as 1) and checks zooms 2–6. Node `fetch` decompresses gzip, so the byte columns below are decoded MVT sizes. The script finished in **23.1 s**.
+
+### Before (#33, all five states) and after (this branch)
+
+| Zoom | Before unique IDs / dropped | After summed count / dropped | Before max tile bytes | After max tile bytes |
+| --- | ---: | ---: | ---: | ---: |
+| 2 (`2/3/2`, mobile first view) | 20,000 / 100,794 (83.44%) | 120,794 / 0 | 1,254,938 | 363 |
+| 3 | 47,735 / 73,059 (60.48%) | 120,794 / 0 | 1,453,947 | 401 |
+| 4 | 73,003 / 47,791 (39.56%) | 120,794 / 0 | 1,450,440 | 869 |
+| 5 | 107,983 / 12,811 (10.61%) | 120,794 / 0 | 1,433,252 | 1,422 |
+| 6 | 120,794 / 0 | 120,794 / 0 | 1,284,901 | 1,515 |
+
+After clustering, every Australia tile at zooms 2–6 summed to **120,794** with **0 sites missing**. Non-empty / grid tiles stayed 1/1, 3/4, 5/9, 15/25 and 33/72. Total decoded bytes were 363, 845, 2,531, 8,958 and 27,597.
+
+### Deposit tile latency after clustering (all five states)
+
+| Zoom | Cold p50 / p95 / max (ms) | Cached p50 / p95 / max (ms) | Decoded bytes min / p50 / p95 / max |
+| --- | ---: | ---: | ---: |
+| 3 | 75.66 / 152.22 / 170.21 | 0.23 / 0.75 / 1.65 | 102 / 342 / 401 / 401 |
+| 5 | 18.27 / 71.80 / 117.65 | 0.25 / 1.69 / 16.32 | 181 / 632 / 1,422 / 1,422 |
+| 8 | 12.64 / 55.24 / 88.24 | 0.94 / 3.99 / 16.67 | 81,252 / 130,492 / 560,266 / 560,266 |
+| 11 | 4.81 / 13.25 / 27.35 | 0.42 / 1.84 / 24.25 | 19,578 / 32,321 / 94,982 / 94,982 |
+
+#33 cold p50 on the same five-state dataset was 47.11 ms at z=3, 27.88 ms at z=5, 5.23 ms at z=8 and 2.19 ms at z=11. Cluster queries scan every matching site in the tile, so low-zoom cold latency rose while payloads fell. z=8 and z=11 still return raw points.
+
+Round-1 cold tiles after the change: `3/7/4` 401 B (131.56 ms), `3/6/4` 342 B (71.12 ms), `3/7/5` 102 B (10.90 ms); `5/26/18` 1,422 B (52.30 ms).
+
+### Search and `/national` load after the change
+
+Search p50 / p95 / max (ms), n=30: common 20.66 / 76.22 / 150.14, rare 9.03 / 17.57 / 20.30, no-match 3.58 / 6.81 / 10.36. #33 recorded 11.42 / 3.21 / 0.69 p50 on a different container and Node build.
+
+Five `/national` loads at 390×844, SwiftShader: idle p50 1,288.30 ms, p95 3,307.01 ms, max 3,307.01 ms, zoom 2.376, 15 rendered cluster features, deposit tile payload 363 B. Raw idle / last-tile ms: `3307.01 / 3105.70`, `1760.51 / 1556.84`, `1288.30 / 776.58`, `1127.68 / 654.69`, `1123.71 / 960.04`. #33 p50 was 1,070.62 ms with 20,000 rendered points and a 1.25 MB tile.
+
+A direct `curl` of `2/3/2.pbf` returned 363 B identity and 281 B gzip. The same gzip body, ETag and `Content-Encoding` survived the Next.js rewrite at `http://127.0.0.1:13000/tiles/deposits/2/3/2.pbf`.
+
+### Limits
+
+- Before numbers are the #33 measurements on container `ozx-bench` port 55433; after numbers are this run on `ozx-16` port 55434.
+- Database still ran in Docker Desktop's Linux arm64 VM.
+- `/national` timings used SwiftShader and the live OpenFreeMap basemap, not a physical phone.

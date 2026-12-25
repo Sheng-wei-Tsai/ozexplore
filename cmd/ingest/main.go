@@ -82,5 +82,8 @@ func run(mappingPath, file string, batch int) error {
 		}
 		fmt.Printf("  feature %d: %s\n", s.Index, s.Reason)
 	}
+	if _, err := db.Pool().Exec(ctx, "VACUUM (ANALYZE) deposits"); err != nil {
+		fmt.Fprintf(os.Stderr, "ingest: warning: vacuum analyze deposits: %v\n", err)
+	}
 	return nil
 }

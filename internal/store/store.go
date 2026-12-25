@@ -72,6 +72,56 @@ mvt AS (
 )
 SELECT ST_AsMVT(mvt, 'deposits', 4096, 'geom') FROM mvt`
 
+// Cluster tiles assign each site to one tile and one 8×8 cell with half-open
+// edges, then place the feature at the mean position of the cell's sites.
+// A cell with one site keeps that site's identifying properties.
+const depositClusterTileSQL = `
+WITH bounds AS (
+  SELECT ST_TileEnvelope($1, $2, $3) AS env,
+         ST_XMin(ST_TileEnvelope($1, $2, $3)) AS xmin,
+         ST_YMin(ST_TileEnvelope($1, $2, $3)) AS ymin,
+         ST_XMax(ST_TileEnvelope($1, $2, $3)) AS xmax,
+         ST_YMax(ST_TileEnvelope($1, $2, $3)) AS ymax,
+         $2::int = ((1 << $1::int) - 1) AS last_x,
+         $3::int = ((1 << $1::int) - 1) AS last_y
+),
+filtered AS (
+  SELECT d.id, d.name, d.commodities, d.state, d.status, d.geom_3857,
+         b.env, b.xmin, b.ymin, b.xmax, b.ymax
+  FROM deposits d, bounds b
+  WHERE d.geom_3857 && b.env
+    AND ($4::text IS NULL OR $4 = ANY (d.commodities))
+    AND ($5::text IS NULL OR d.state = $5)
+    AND ($6::text IS NULL OR lower(d.status) LIKE '%' || $6 || '%')
+    AND ST_X(d.geom_3857) >= b.xmin
+    AND (ST_X(d.geom_3857) < b.xmax OR (b.last_x AND ST_X(d.geom_3857) <= b.xmax))
+    AND ST_Y(d.geom_3857) <= b.ymax
+    AND (ST_Y(d.geom_3857) > b.ymin OR (b.last_y AND ST_Y(d.geom_3857) >= b.ymin))
+),
+celled AS (
+  SELECT f.*,
+         LEAST($7::int - 1, GREATEST(0, floor(((ST_X(f.geom_3857) - f.xmin) / NULLIF(f.xmax - f.xmin, 0)) * $7::int)::int)) AS cx,
+         LEAST($7::int - 1, GREATEST(0, floor(((f.ymax - ST_Y(f.geom_3857)) / NULLIF(f.ymax - f.ymin, 0)) * $7::int)::int)) AS cy
+  FROM filtered f
+),
+clustered AS (
+  SELECT count(*)::int AS count,
+         ST_SetSRID(ST_MakePoint(avg(ST_X(geom_3857)), avg(ST_Y(geom_3857))), 3857) AS geom,
+         CASE WHEN count(*) = 1 THEN min(id) END AS id,
+         CASE WHEN count(*) = 1 THEN min(name) END AS name,
+         CASE WHEN count(*) = 1 THEN min(array_to_string(commodities, ',')) END AS commodities,
+         CASE WHEN count(*) = 1 THEN min(state) END AS state,
+         CASE WHEN count(*) = 1 THEN min(status) END AS status
+  FROM celled
+  GROUP BY cx, cy
+),
+mvt AS (
+  SELECT ST_AsMVTGeom(c.geom, b.env, 4096, 64, true) AS geom,
+         c.count, c.id, c.name, c.commodities, c.state, c.status
+  FROM clustered c, bounds b
+)
+SELECT ST_AsMVT(mvt, 'deposits', 4096, 'geom') FROM mvt WHERE geom IS NOT NULL`
+
 const tenementTileSQL = `
 WITH bounds AS (SELECT ST_TileEnvelope($1, $2, $3) AS env),
 mvt AS (
@@ -92,8 +142,13 @@ func (s *Store) Tile(ctx context.Context, layer string, c tiles.Coord, f tiles.F
 	var args []any
 	switch layer {
 	case "deposits":
-		sql = depositTileSQL
-		args = []any{c.Z, c.X, c.Y, nullable(f.Commodity), nullable(f.State), nullable(f.Status)}
+		if c.Z <= tiles.MaxDepositClusterZoom {
+			sql = depositClusterTileSQL
+			args = []any{c.Z, c.X, c.Y, nullable(f.Commodity), nullable(f.State), nullable(f.Status), tiles.DepositClusterGrid}
+		} else {
+			sql = depositTileSQL
+			args = []any{c.Z, c.X, c.Y, nullable(f.Commodity), nullable(f.State), nullable(f.Status)}
+		}
 	case "tenements":
 		if c.Z < tiles.MinTenementZoom {
 			return []byte{}, nil
