@@ -22,6 +22,7 @@ func TestRun(t *testing.T) {
 	if raw == "" {
 		t.Skip("TEST_DATABASE_URL not set")
 	}
+	raw = createOwnDatabase(t, raw)
 	schema := fmt.Sprintf("oz_ingest_%d", time.Now().UnixNano())
 	if err := createSchema(raw, schema); err != nil {
 		t.Fatal(err)
@@ -103,6 +104,45 @@ func TestDatabaseURLWithSchemaSearchPath(t *testing.T) {
 	if cfg.RuntimeParams["options"] != "" {
 		t.Fatalf("RuntimeParams[options] = %q", cfg.RuntimeParams["options"])
 	}
+}
+
+// createOwnDatabase returns the URL of a new database that is dropped when the
+// test ends. A separate schema is not enough: Migrate would install pg_trgm
+// into it, and extensions are shared by the whole database, so internal/store
+// tests running at the same time would fail to find gin_trgm_ops.
+func createOwnDatabase(t *testing.T, raw string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin, err := pgx.Connect(ctx, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close(ctx)
+	name := fmt.Sprintf("ozexplore_ingest_test_%d_%d", os.Getpid(), time.Now().UnixNano())
+	ident := pgx.Identifier{name}.Sanitize()
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+ident); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		conn, err := pgx.Connect(ctx, raw)
+		if err != nil {
+			t.Errorf("cleanup connect: %v", err)
+			return
+		}
+		defer conn.Close(ctx)
+		if _, err := conn.Exec(ctx, "DROP DATABASE IF EXISTS "+ident+" WITH (FORCE)"); err != nil {
+			t.Errorf("cleanup database: %v", err)
+		}
+	})
+	u.Path = "/" + name
+	return u.String()
 }
 
 func createSchema(dbURL, schema string) error {
