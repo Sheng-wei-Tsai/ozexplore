@@ -1,9 +1,15 @@
 # OzExplore
 
-A fast, offline-capable map of Australia's mineral deposits and mining tenements,
-built on public government data.
+A map of Australia's mineral deposits and mining tenements that keeps working without
+signal, built on public government data.
 
-> **Branch status:** Go/PostGIS API, regional offline atlas and mobile field notebook. See the development log below for integration status and planned work.
+**What works today**
+
+- A national online map at `/national`, served as vector tiles by the Go and PostGIS API.
+- A regional atlas you can download and use offline. It covers sites in Queensland, Western Australia, Victoria, Tasmania and New South Wales, with permit outlines for Queensland only.
+- A field notebook for observation points, sample bags and photos, with an export for QGIS.
+
+There is no public deployment yet, so you run it locally. It has been tested in phone-sized browsers, but not yet on physical phones.
 
 ## Why
 
@@ -19,7 +25,7 @@ OzExplore takes a different approach:
 | Map lags with many overlapping polygons | **Vector tiles** generated in PostGIS (`ST_AsMVT`) and drawn on the GPU by MapLibre GL. The browser only ever holds the features in view, already clipped and simplified for the zoom level |
 | Filtering in the browser re-renders everything | Filters run **in the database** against indexed columns; each filter combination is its own cacheable tile URL |
 | One state only | One schema for **all states and territories**; each source has an ingest mapping |
-| No signal in the field | **Offline packs**: a region's tiles as a single PMTiles file the PWA stores on the device (planned) |
+| No signal in the field | **Offline packs**: each region's sites in one compressed JSON file, kept in the browser's cache. A service worker keeps the app itself available |
 
 ## Architecture
 
@@ -34,12 +40,13 @@ flowchart LR
   I --> DB[(PostGIS<br/>pre-projected EPSG:3857<br/>GiST + trigram indexes)]
   DB --> API[cmd/api in Go<br/>/tiles/{layer}/{z}/{x}/{y}<br/>/search · /deposits/{id}]
   API --> C[LRU tile cache<br/>ETag · Cache-Control]
-  C --> W[Next.js + MapLibre GL<br/>planned]
-  DB -.-> P[PMTiles offline packs<br/>planned]
-  P -.-> W
+  C --> W[Next.js + MapLibre GL<br/>national map]
+  ST --> P[build_offline.py<br/>regional packs]
+  P --> R[Next.js + MapLibre GL<br/>regional atlas and notebook]
 ```
 
-Design decisions are recorded in [`docs/adr/`](docs/adr).
+Design decisions are recorded in [`docs/adr/`](docs/adr). [ADR 3](docs/adr/003-offline-pmtiles.md) proposes PMTiles for the
+offline packs. That isn't built, and the packs use JSON for now.
 
 ## API
 
@@ -137,7 +144,7 @@ Open the regional atlas over HTTPS or localhost. Choose a region and select **Do
 
 ## Development log and next steps
 
-Entries describe work on the linked feature branches. Check the linked pull requests for merge status.
+Everything listed here is now merged into `main`. Entries that say "branch work only" were written before their merge.
 
 | Completed | Evidence | Next |
 | --- | --- | --- |
